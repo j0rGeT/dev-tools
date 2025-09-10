@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Base64编码解码工具</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .file-drop-zone {
+            border: 2px dashed #cbd5e0;
+            transition: border-color 0.3s ease;
+        }
+        .file-drop-zone.dragover {
+            border-color: #4299e1;
+            background-color: #ebf8ff;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="flex items-center mb-8">
+            <button onclick="window.close()" class="mr-4 text-gray-600 hover:text-gray-800">
+                <i class="fas fa-arrow-left text-xl"></i>
+            </button>
+            <h1 class="text-3xl font-bold text-gray-800">Base64编码解码工具</h1>
+        </div>
+
+        <!-- 文本编码解码 -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+            <!-- 文本输入 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold text-gray-800">原始文本</h2>
+                    <div class="flex space-x-2">
+                        <button onclick="clearText()" class="text-sm px-3 py-1 text-red-600 border border-red-600 rounded hover:bg-red-50">
+                            清空
+                        </button>
+                        <button onclick="loadSampleText()" class="text-sm px-3 py-1 text-blue-600 border border-blue-600 rounded hover:bg-blue-50">
+                            示例
+                        </button>
+                    </div>
+                </div>
+                
+                <textarea id="originalText" 
+                          placeholder="输入要编码的文本..."
+                          class="w-full h-64 p-4 border border-gray-300 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                
+                <div class="flex justify-between items-center mt-4">
+                    <div class="text-sm text-gray-600">
+                        字符数: <span id="originalCharCount">0</span> | 
+                        字节数: <span id="originalByteCount">0</span>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button onclick="encodeText()" class="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600">
+                            <i class="fas fa-arrow-right mr-2"></i>编码
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Base64输出 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold text-gray-800">Base64编码</h2>
+                    <div class="flex space-x-2">
+                        <button onclick="copyBase64()" class="text-sm px-3 py-1 text-green-600 border border-green-600 rounded hover:bg-green-50">
+                            <i class="fas fa-copy mr-1"></i>复制
+                        </button>
+                        <button onclick="clearBase64()" class="text-sm px-3 py-1 text-red-600 border border-red-600 rounded hover:bg-red-50">
+                            清空
+                        </button>
+                    </div>
+                </div>
+                
+                <textarea id="base64Text" 
+                          placeholder="输入要解码的Base64字符串..."
+                          class="w-full h-64 p-4 border border-gray-300 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-green-500"></textarea>
+                
+                <div class="flex justify-between items-center mt-4">
+                    <div class="text-sm text-gray-600">
+                        字符数: <span id="base64CharCount">0</span>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button onclick="decodeText()" class="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600">
+                            <i class="fas fa-arrow-left mr-2"></i>解码
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 文件编码解码 -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-8">
+            <h2 class="text-xl font-semibold mb-4 text-gray-800">文件编码解码</h2>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- 文件上传 -->
+                <div>
+                    <h3 class="text-lg font-medium mb-3 text-gray-700">文件编码</h3>
+                    <div id="fileDropZone" class="file-drop-zone p-8 rounded-lg text-center cursor-pointer">
+                        <i class="fas fa-cloud-upload-alt text-4xl text-gray-400 mb-4"></i>
+                        <p class="text-gray-600 mb-2">拖拽文件到这里或点击选择文件</p>
+                        <p class="text-sm text-gray-400">支持任意格式文件，最大10MB</p>
+                        <input type="file" id="fileInput" class="hidden" onchange="handleFileSelect(event)">
+                    </div>
+                    
+                    <div id="fileInfo" class="hidden mt-4 p-4 bg-blue-50 rounded-lg">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="font-medium text-blue-800" id="fileName"></p>
+                                <p class="text-sm text-blue-600" id="fileDetails"></p>
+                            </div>
+                            <button onclick="encodeFile()" class="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600">
+                                编码文件
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Base64文件解码 -->
+                <div>
+                    <h3 class="text-lg font-medium mb-3 text-gray-700">Base64解码为文件</h3>
+                    <textarea id="fileBase64Input" 
+                              placeholder="粘贴Base64编码的文件内容..."
+                              class="w-full h-32 p-4 border border-gray-300 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-green-500"></textarea>
+                    
+                    <div class="flex space-x-2 mt-4">
+                        <input type="text" id="downloadFileName" placeholder="下载文件名 (如: image.jpg)" 
+                               class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500">
+                        <button onclick="decodeAndDownloadFile()" class="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600">
+                            解码并下载
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 编码选项和工具 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- 编码选项 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">编码选项</h3>
+                <div class="space-y-3">
+                    <div class="flex items-center">
+                        <input type="checkbox" id="urlSafe" class="mr-2">
+                        <label for="urlSafe" class="text-sm">URL安全编码</label>
+                    </div>
+                    <div class="flex items-center">
+                        <input type="checkbox" id="noPadding" class="mr-2">
+                        <label for="noPadding" class="text-sm">无填充字符</label>
+                    </div>
+                    <div class="flex items-center">
+                        <input type="checkbox" id="lineBreaks" class="mr-2" checked>
+                        <label for="lineBreaks" class="text-sm">76字符换行</label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 批量处理 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">批量处理</h3>
+                <textarea id="batchInput" placeholder="每行一个文本进行批量编码..."
+                          class="w-full h-24 p-3 border border-gray-300 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-purple-500"></textarea>
+                <button onclick="batchEncode()" class="w-full mt-3 px-4 py-2 bg-purple-500 text-white rounded hover:bg-purple-600">
+                    批量编码
+                </button>
+            </div>
+
+            <!-- 验证工具 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">验证工具</h3>
+                <div class="space-y-3">
+                    <button onclick="validateBase64()" class="w-full px-4 py-2 bg-yellow-500 text-white rounded hover:bg-yellow-600">
+                        <i class="fas fa-check-circle mr-2"></i>验证Base64
+                    </button>
+                    <button onclick="analyzeBase64()" class="w-full px-4 py-2 bg-indigo-500 text-white rounded hover:bg-indigo-600">
+                        <i class="fas fa-search mr-2"></i>分析内容
+                    </button>
+                    <button onclick="compareTexts()" class="w-full px-4 py-2 bg-cyan-500 text-white rounded hover:bg-cyan-600">
+                        <i class="fas fa-exchange-alt mr-2"></i>对比原文
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 结果展示区域 -->
+        <div id="resultArea" class="hidden mt-8">
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">处理结果</h3>
+                <div id="resultContent" class="p-4 bg-gray-50 rounded-lg min-h-24"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let selectedFile = null;
+
+        // 文本编码
+        function encodeText() {
+            const text = document.getElementById('originalText').value;
+            if (!text) {
+                alert('请输入要编码的文本');
+                return;
+            }
+
+            try {
+                let encoded = btoa(unescape(encodeURIComponent(text)));
+                encoded = applyEncodingOptions(encoded);
+                document.getElementById('base64Text').value = encoded;
+                updateBase64CharCount();
+                showResult('文本编码成功', 'success');
+            } catch (error) {
+                showResult('编码失败: ' + error.message, 'error');
+            }
+        }
+
+        // 文本解码
+        function decodeText() {
+            const base64 = document.getElementById('base64Text').value.trim();
+            if (!base64) {
+                alert('请输入要解码的Base64字符串');
+                return;
+            }
+
+            try {
+                // 移除换行符和空格
+                const cleanBase64 = base64.replace(/\s/g, '');
+                const decoded = decodeURIComponent(escape(atob(cleanBase64)));
+                document.getElementById('originalText').value = decoded;
+                updateOriginalCharCount();
+                showResult('Base64解码成功', 'success');
+            } catch (error) {
+                showResult('解码失败: ' + error.message, 'error');
+            }
+        }
+
+        // 应用编码选项
+        function applyEncodingOptions(base64) {
+            const urlSafe = document.getElementById('urlSafe').checked;
+            const noPadding = document.getElementById('noPadding').checked;
+            const lineBreaks = document.getElementById('lineBreaks').checked;
+
+            let result = base64;
+
+            if (urlSafe) {
+                result = result.replace(/\+/g, '-').replace(/\//g, '_');
+            }
+
+            if (noPadding) {
+                result = result.replace(/=+$/, '');
+            }
+
+            if (lineBreaks && result.length > 76) {
+                result = result.match(/.{1,76}/g).join('\n');
+            }
+
+            return result;
+        }
+
+        // 文件处理
+        function setupFileDropZone() {
+            const dropZone = document.getElementById('fileDropZone');
+            const fileInput = document.getElementById('fileInput');
+
+            dropZone.onclick = () => fileInput.click();
+
+            dropZone.ondragover = (e) => {
+                e.preventDefault();
+                dropZone.classList.add('dragover');
+            };
+
+            dropZone.ondragleave = () => {
+                dropZone.classList.remove('dragover');
+            };
+
+            dropZone.ondrop = (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('dragover');
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    handleFile(files[0]);
+                }
+            };
+        }
+
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (file) {
+                handleFile(file);
+            }
+        }
+
+        function handleFile(file) {
+            if (file.size > 10 * 1024 * 1024) {
+                alert('文件大小不能超过10MB');
+                return;
+            }
+
+            selectedFile = file;
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('fileDetails').textContent = 
+                `${formatFileSize(file.size)} | ${file.type || '未知类型'}`;
+            document.getElementById('fileInfo').classList.remove('hidden');
+        }
+
+        function encodeFile() {
+            if (!selectedFile) {
+                alert('请先选择文件');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                let base64 = e.target.result.split(',')[1];
+                base64 = applyEncodingOptions(base64);
+                
+                showResult(`文件编码完成\n文件名: ${selectedFile.name}\n大小: ${formatFileSize(selectedFile.size)}\n\nBase64编码:\n${base64}`, 'success');
+            };
+            reader.readAsDataURL(selectedFile);
+        }
+
+        function decodeAndDownloadFile() {
+            const base64 = document.getElementById('fileBase64Input').value.trim();
+            const fileName = document.getElementById('downloadFileName').value.trim();
+
+            if (!base64) {
+                alert('请输入Base64编码内容');
+                return;
+            }
+
+            if (!fileName) {
+                alert('请输入文件名');
+                return;
+            }
+
+            try {
+                // 移除换行符和空格
+                const cleanBase64 = base64.replace(/\s/g, '');
+                const binaryString = atob(cleanBase64);
+                const bytes = new Uint8Array(binaryString.length);
+                
+                for (let i = 0; i < binaryString.length; i++) {
+                    bytes[i] = binaryString.charCodeAt(i);
+                }
+
+                const blob = new Blob([bytes]);
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName;
+                a.click();
+                URL.revokeObjectURL(url);
+
+                showResult(`文件解码并下载成功\n文件名: ${fileName}`, 'success');
+            } catch (error) {
+                showResult('文件解码失败: ' + error.message, 'error');
+            }
+        }
+
+        // 批量处理
+        function batchEncode() {
+            const input = document.getElementById('batchInput').value.trim();
+            if (!input) {
+                alert('请输入要批量编码的文本');
+                return;
+            }
+
+            const lines = input.split('\n').filter(line => line.trim());
+            const results = lines.map((line, index) => {
+                try {
+                    const encoded = btoa(unescape(encodeURIComponent(line.trim())));
+                    return `${index + 1}. ${line.trim()} → ${encoded}`;
+                } catch (error) {
+                    return `${index + 1}. ${line.trim()} → 编码失败: ${error.message}`;
+                }
+            });
+
+            showResult(`批量编码结果:\n\n${results.join('\n')}`, 'info');
+        }
+
+        // 验证Base64
+        function validateBase64() {
+            const base64 = document.getElementById('base64Text').value.trim();
+            if (!base64) {
+                alert('请输入要验证的Base64字符串');
+                return;
+            }
+
+            try {
+                const cleanBase64 = base64.replace(/\s/g, '');
+                
+                // Base64格式验证
+                const base64Regex = /^[A-Za-z0-9+/]*={0,2}$/;
+                if (!base64Regex.test(cleanBase64)) {
+                    showResult('Base64格式无效：包含非法字符', 'error');
+                    return;
+                }
+
+                // 长度验证
+                if (cleanBase64.length % 4 !== 0) {
+                    showResult('Base64格式无效：长度必须是4的倍数', 'error');
+                    return;
+                }
+
+                // 尝试解码
+                atob(cleanBase64);
+                showResult('Base64格式有效 ✓', 'success');
+            } catch (error) {
+                showResult('Base64格式无效: ' + error.message, 'error');
+            }
+        }
+
+        // 分析Base64内容
+        function analyzeBase64() {
+            const base64 = document.getElementById('base64Text').value.trim();
+            if (!base64) {
+                alert('请输入要分析的Base64字符串');
+                return;
+            }
+
+            try {
+                const cleanBase64 = base64.replace(/\s/g, '');
+                const decoded = atob(cleanBase64);
+                const bytes = new Uint8Array(decoded.length);
+                
+                for (let i = 0; i < decoded.length; i++) {
+                    bytes[i] = decoded.charCodeAt(i);
+                }
+
+                // 分析文件类型
+                let fileType = '未知';
+                const header = Array.from(bytes.slice(0, 4)).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+                
+                const fileSignatures = {
+                    '89504E47': 'PNG图片',
+                    'FFD8FF': 'JPEG图片',
+                    '47494638': 'GIF图片',
+                    '504B0304': 'ZIP文件',
+                    '25504446': 'PDF文件',
+                    'D0CF11E0': 'Microsoft Office文档'
+                };
+
+                for (const [signature, type] of Object.entries(fileSignatures)) {
+                    if (header.startsWith(signature)) {
+                        fileType = type;
+                        break;
+                    }
+                }
+
+                const analysis = `Base64内容分析:
+                
+字符长度: ${cleanBase64.length}
+解码后字节数: ${bytes.length}
+文件大小: ${formatFileSize(bytes.length)}
+可能的文件类型: ${fileType}
+文件头: ${header}
+                
+是否包含ASCII文本: ${isAsciiText(decoded) ? '是' : '否'}`;
+
+                showResult(analysis, 'info');
+            } catch (error) {
+                showResult('分析失败: ' + error.message, 'error');
+            }
+        }
+
+        // 对比原文
+        function compareTexts() {
+            const original = document.getElementById('originalText').value;
+            const base64 = document.getElementById('base64Text').value.trim();
+
+            if (!original || !base64) {
+                alert('请确保原文和Base64都有内容');
+                return;
+            }
+
+            try {
+                const decoded = decodeURIComponent(escape(atob(base64.replace(/\s/g, ''))));
+                const isMatch = original === decoded;
+                
+                const comparison = `对比结果:
+                
+原文长度: ${original.length} 字符
+解码结果长度: ${decoded.length} 字符
+内容是否一致: ${isMatch ? '✓ 一致' : '✗ 不一致'}
+
+${!isMatch ? `原文前100字符: ${original.substring(0, 100)}...\n解码前100字符: ${decoded.substring(0, 100)}...` : ''}`;
+
+                showResult(comparison, isMatch ? 'success' : 'warning');
+            } catch (error) {
+                showResult('对比失败: ' + error.message, 'error');
+            }
+        }
+
+        // 工具函数
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        function isAsciiText(str) {
+            return /^[\x00-\x7F]*$/.test(str) && /[a-zA-Z]/.test(str);
+        }
+
+        function showResult(message, type = 'info') {
+            const resultArea = document.getElementById('resultArea');
+            const resultContent = document.getElementById('resultContent');
+            
+            const colors = {
+                success: 'bg-green-100 text-green-800 border-green-200',
+                error: 'bg-red-100 text-red-800 border-red-200',
+                warning: 'bg-yellow-100 text-yellow-800 border-yellow-200',
+                info: 'bg-blue-100 text-blue-800 border-blue-200'
+            };
+
+            resultContent.className = `p-4 rounded-lg border whitespace-pre-wrap ${colors[type] || colors.info}`;
+            resultContent.textContent = message;
+            resultArea.classList.remove('hidden');
+        }
+
+        // 字符计数
+        function updateOriginalCharCount() {
+            const text = document.getElementById('originalText').value;
+            document.getElementById('originalCharCount').textContent = text.length;
+            document.getElementById('originalByteCount').textContent = new Blob([text]).size;
+        }
+
+        function updateBase64CharCount() {
+            const text = document.getElementById('base64Text').value;
+            document.getElementById('base64CharCount').textContent = text.length;
+        }
+
+        // 清空和示例
+        function clearText() {
+            document.getElementById('originalText').value = '';
+            updateOriginalCharCount();
+        }
+
+        function clearBase64() {
+            document.getElementById('base64Text').value = '';
+            updateBase64CharCount();
+        }
+
+        function loadSampleText() {
+            const sample = `Hello, World! 你好世界！
+这是一个Base64编码的示例文本。
+包含中英文、数字123和特殊字符：@#$%^&*()`;
+            document.getElementById('originalText').value = sample;
+            updateOriginalCharCount();
+        }
+
+        function copyBase64() {
+            const text = document.getElementById('base64Text').value;
+            if (text) {
+                navigator.clipboard.writeText(text).then(() => {
+                    alert('已复制到剪贴板');
+                });
+            } else {
+                alert('没有可复制的内容');
+            }
+        }
+
+        // 初始化
+        document.getElementById('originalText').addEventListener('input', updateOriginalCharCount);
+        document.getElementById('base64Text').addEventListener('input', updateBase64CharCount);
+        
+        setupFileDropZone();
+        updateOriginalCharCount();
+        updateBase64CharCount();
+    </script>
+</body>
+</html>

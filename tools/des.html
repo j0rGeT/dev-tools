@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DES加密工具 - 工具箱</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <style>
+        .des-textarea {
+            font-family: 'Courier New', 'Monaco', 'Menlo', monospace;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+        .operation-card {
+            transition: all 0.2s ease;
+        }
+        .operation-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+        }
+        .key-strength-indicator {
+            height: 4px;
+            border-radius: 2px;
+            transition: all 0.3s ease;
+        }
+        .strength-weak { background-color: #ef4444; }
+        .strength-medium { background-color: #f59e0b; }
+        .strength-strong { background-color: #10b981; }
+        .algorithm-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        .badge-des { background-color: #dbeafe; color: #1e40af; }
+        .badge-3des { background-color: #dcfce7; color: #166534; }
+        .history-item {
+            border-left: 3px solid transparent;
+            transition: all 0.2s ease;
+        }
+        .history-item:hover {
+            border-left-color: #3b82f6;
+            background-color: #f8fafc;
+        }
+        .performance-meter {
+            width: 100%;
+            height: 6px;
+            background-color: #e5e7eb;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        .performance-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #ef4444, #f59e0b, #10b981);
+            border-radius: 3px;
+            transition: width 0.3s ease;
+        }
+        .security-warning {
+            border-left: 4px solid #f59e0b;
+            background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="bg-white rounded-lg shadow-lg p-6">
+            <div class="flex items-center justify-between mb-6">
+                <div class="flex items-center">
+                    <i class="fas fa-shield-alt text-3xl text-yellow-500 mr-3"></i>
+                    <h1 class="text-2xl font-bold text-gray-800">DES加密工具</h1>
+                </div>
+                <button onclick="window.close()" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+
+            <!-- 安全警告 -->
+            <div class="security-warning rounded-lg p-4 mb-6">
+                <div class="flex items-center mb-2">
+                    <i class="fas fa-exclamation-triangle text-yellow-600 mr-2"></i>
+                    <strong class="text-yellow-800">安全提示</strong>
+                </div>
+                <p class="text-sm text-yellow-700">
+                    DES加密算法由于密钥长度较短，现已被认为不够安全。推荐使用AES或3DES替代。
+                    本工具仅用于学习、兼容性测试和历史数据处理。
+                </p>
+            </div>
+
+            <!-- 算法配置 -->
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold mb-4 flex items-center">
+                    <i class="fas fa-cogs mr-2"></i>加密配置
+                </h2>
+                
+                <div class="grid md:grid-cols-2 gap-6">
+                    <!-- 算法选择 -->
+                    <div class="operation-card bg-blue-50 rounded-lg p-4">
+                        <h3 class="text-lg font-semibold mb-4">算法设置</h3>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">加密算法</label>
+                                <div class="flex gap-3">
+                                    <label class="flex items-center">
+                                        <input type="radio" name="algorithm" value="DES" checked class="mr-2" onchange="updateAlgorithm()">
+                                        <span class="algorithm-badge badge-des">DES</span>
+                                    </label>
+                                    <label class="flex items-center">
+                                        <input type="radio" name="algorithm" value="3DES" class="mr-2" onchange="updateAlgorithm()">
+                                        <span class="algorithm-badge badge-3des">3DES</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">工作模式</label>
+                                <select id="cryptoMode" class="w-full px-3 py-2 border border-gray-300 rounded-md" onchange="updateModeInfo()">
+                                    <option value="CBC">CBC - 密码块链接模式</option>
+                                    <option value="ECB">ECB - 电子密码本模式</option>
+                                    <option value="CFB">CFB - 密码反馈模式</option>
+                                    <option value="OFB">OFB - 输出反馈模式</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">填充方式</label>
+                                <select id="paddingMode" class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                                    <option value="Pkcs7">PKCS#7</option>
+                                    <option value="Iso97971">ISO/IEC 9797-1</option>
+                                    <option value="AnsiX923">ANSI X9.23</option>
+                                    <option value="ZeroPadding">Zero Padding</option>
+                                    <option value="NoPadding">No Padding</option>
+                                </select>
+                            </div>
+
+                            <div id="ivSection" class="hidden">
+                                <label class="block text-sm font-medium text-gray-700 mb-2">初始化向量(IV)</label>
+                                <div class="flex">
+                                    <input type="text" id="ivInput" placeholder="16进制IV值"
+                                           class="flex-1 px-3 py-2 border border-gray-300 rounded-l-md des-textarea text-sm">
+                                    <button onclick="generateIV()" class="px-3 py-2 bg-purple-500 text-white rounded-r-md hover:bg-purple-600">
+                                        <i class="fas fa-random"></i>
+                                    </button>
+                                </div>
+                                <div class="mt-1 text-xs text-gray-500">CBC、CFB、OFB模式需要8字节IV</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 密钥管理 -->
+                    <div class="operation-card bg-green-50 rounded-lg p-4">
+                        <h3 class="text-lg font-semibold mb-4">密钥管理</h3>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">密钥输入</label>
+                                <div class="flex">
+                                    <input type="text" id="keyInput" placeholder="输入密钥"
+                                           class="flex-1 px-3 py-2 border border-gray-300 rounded-l-md des-textarea text-sm"
+                                           oninput="analyzeKey()">
+                                    <button onclick="generateKey()" class="px-3 py-2 bg-green-500 text-white rounded-r-md hover:bg-green-600">
+                                        <i class="fas fa-magic"></i>
+                                    </button>
+                                </div>
+                                <div class="mt-1 text-xs text-gray-500" id="keyHelp">DES需要8字节密钥，3DES需要16或24字节密钥</div>
+                            </div>
+
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">密钥格式</label>
+                                <div class="flex gap-3 text-sm">
+                                    <label class="flex items-center">
+                                        <input type="radio" name="keyFormat" value="text" checked class="mr-1" onchange="convertKeyFormat()">
+                                        <span>文本</span>
+                                    </label>
+                                    <label class="flex items-center">
+                                        <input type="radio" name="keyFormat" value="hex" class="mr-1" onchange="convertKeyFormat()">
+                                        <span>16进制</span>
+                                    </label>
+                                    <label class="flex items-center">
+                                        <input type="radio" name="keyFormat" value="base64" class="mr-1" onchange="convertKeyFormat()">
+                                        <span>Base64</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- 密钥强度指示器 -->
+                            <div>
+                                <div class="flex justify-between items-center mb-2">
+                                    <span class="text-sm font-medium text-gray-700">密钥强度</span>
+                                    <span id="keyStrengthText" class="text-xs text-gray-500">未设置</span>
+                                </div>
+                                <div id="keyStrengthBar" class="key-strength-indicator" style="width: 0%;"></div>
+                            </div>
+
+                            <!-- 密钥信息 -->
+                            <div id="keyInfo" class="text-xs text-gray-600 space-y-1">
+                                <div>长度: <span id="keyLength">0</span> 字节</div>
+                                <div>类型: <span id="keyType">-</span></div>
+                                <div>状态: <span id="keyStatus">未设置</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 加密解密操作 -->
+            <div class="grid md:grid-cols-2 gap-6 mb-8">
+                <!-- 加密 -->
+                <div class="operation-card bg-blue-50 rounded-lg p-6">
+                    <h2 class="text-xl font-semibold mb-4 flex items-center text-blue-700">
+                        <i class="fas fa-lock mr-2"></i>数据加密
+                    </h2>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <label class="block text-sm font-medium text-gray-700">原始数据</label>
+                                <div class="text-xs text-gray-500">
+                                    <span id="encryptInputLength">0</span> 字符
+                                </div>
+                            </div>
+                            <textarea id="encryptInput" 
+                                      class="des-textarea w-full h-24 p-3 border border-gray-300 rounded-md resize-none"
+                                      placeholder="输入要加密的数据..."
+                                      oninput="updateInputLength('encrypt')"></textarea>
+                        </div>
+
+                        <div class="flex items-center gap-4 text-sm">
+                            <label class="flex items-center">
+                                <input type="checkbox" id="hexOutput" class="mr-2">
+                                <span>十六进制输出</span>
+                            </label>
+                            <label class="flex items-center">
+                                <input type="checkbox" id="base64Output" checked class="mr-2">
+                                <span>Base64输出</span>
+                            </label>
+                        </div>
+
+                        <button onclick="encryptData()" class="w-full px-4 py-3 bg-blue-500 text-white rounded-md hover:bg-blue-600 font-medium">
+                            <i class="fas fa-shield-alt mr-2"></i>开始加密
+                        </button>
+
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <label class="block text-sm font-medium text-gray-700">加密结果</label>
+                                <div class="flex gap-1">
+                                    <button onclick="copyResult('encrypt')" class="px-2 py-1 bg-green-500 text-white rounded text-xs hover:bg-green-600">
+                                        <i class="fas fa-copy"></i>
+                                    </button>
+                                    <button onclick="downloadResult('encrypt')" class="px-2 py-1 bg-purple-500 text-white rounded text-xs hover:bg-purple-600">
+                                        <i class="fas fa-download"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <textarea id="encryptOutput" readonly
+                                      class="des-textarea w-full h-24 p-3 bg-gray-100 border border-gray-300 rounded-md resize-none"
+                                      placeholder="加密结果将显示在这里..."></textarea>
+                            <div class="mt-1 text-xs text-gray-500">
+                                输出长度: <span id="encryptOutputLength">0</span> 字符
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 解密 -->
+                <div class="operation-card bg-red-50 rounded-lg p-6">
+                    <h2 class="text-xl font-semibold mb-4 flex items-center text-red-700">
+                        <i class="fas fa-unlock mr-2"></i>数据解密
+                    </h2>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <label class="block text-sm font-medium text-gray-700">加密数据</label>
+                                <div class="text-xs text-gray-500">
+                                    <span id="decryptInputLength">0</span> 字符
+                                </div>
+                            </div>
+                            <textarea id="decryptInput" 
+                                      class="des-textarea w-full h-24 p-3 border border-gray-300 rounded-md resize-none"
+                                      placeholder="输入要解密的数据..."
+                                      oninput="updateInputLength('decrypt')"></textarea>
+                        </div>
+
+                        <div class="flex items-center gap-4 text-sm">
+                            <label class="flex items-center">
+                                <input type="checkbox" id="hexInput" class="mr-2">
+                                <span>十六进制输入</span>
+                            </label>
+                            <label class="flex items-center">
+                                <input type="checkbox" id="base64Input" checked class="mr-2">
+                                <span>Base64输入</span>
+                            </label>
+                        </div>
+
+                        <button onclick="decryptData()" class="w-full px-4 py-3 bg-red-500 text-white rounded-md hover:bg-red-600 font-medium">
+                            <i class="fas fa-key mr-2"></i>开始解密
+                        </button>
+
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <label class="block text-sm font-medium text-gray-700">解密结果</label>
+                                <div class="flex gap-1">
+                                    <button onclick="copyResult('decrypt')" class="px-2 py-1 bg-green-500 text-white rounded text-xs hover:bg-green-600">
+                                        <i class="fas fa-copy"></i>
+                                    </button>
+                                    <button onclick="downloadResult('decrypt')" class="px-2 py-1 bg-purple-500 text-white rounded text-xs hover:bg-purple-600">
+                                        <i class="fas fa-download"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <textarea id="decryptOutput" readonly
+                                      class="des-textarea w-full h-24 p-3 bg-gray-100 border border-gray-300 rounded-md resize-none"
+                                      placeholder="解密结果将显示在这里..."></textarea>
+                            <div class="mt-1 text-xs text-gray-500">
+                                输出长度: <span id="decryptOutputLength">0</span> 字符
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 批量处理和性能测试 -->
+            <div class="grid md:grid-cols-2 gap-6 mb-8">
+                <!-- 批量处理 -->
+                <div class="bg-indigo-50 rounded-lg p-6">
+                    <h2 class="text-xl font-semibold mb-4 flex items-center text-indigo-700">
+                        <i class="fas fa-layer-group mr-2"></i>批量处理
+                    </h2>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">批量数据</label>
+                            <textarea id="batchInput" 
+                                      class="des-textarea w-full h-20 p-3 border border-gray-300 rounded-md resize-none"
+                                      placeholder="每行一条数据，支持批量加密/解密..."></textarea>
+                            <div class="mt-1 text-xs text-gray-500">
+                                数据行数: <span id="batchInputLines">0</span>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-4">
+                            <label class="flex items-center text-sm">
+                                <input type="radio" name="batchOperation" value="encrypt" checked class="mr-2">
+                                <span>批量加密</span>
+                            </label>
+                            <label class="flex items-center text-sm">
+                                <input type="radio" name="batchOperation" value="decrypt" class="mr-2">
+                                <span>批量解密</span>
+                            </label>
+                        </div>
+
+                        <button onclick="processBatch()" class="w-full px-4 py-2 bg-indigo-500 text-white rounded-md hover:bg-indigo-600">
+                            <i class="fas fa-bolt mr-2"></i>开始批量处理
+                        </button>
+
+                        <div id="batchProgress" class="hidden">
+                            <div class="performance-meter mb-2">
+                                <div id="batchProgressBar" class="performance-bar" style="width: 0%;"></div>
+                            </div>
+                            <div class="text-xs text-gray-600" id="batchProgressText">准备处理...</div>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">批量结果</label>
+                            <textarea id="batchOutput" readonly
+                                      class="des-textarea w-full h-20 p-3 bg-gray-100 border border-gray-300 rounded-md resize-none"
+                                      placeholder="批量处理结果..."></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 性能测试 -->
+                <div class="bg-orange-50 rounded-lg p-6">
+                    <h2 class="text-xl font-semibold mb-4 flex items-center text-orange-700">
+                        <i class="fas fa-tachometer-alt mr-2"></i>性能测试
+                    </h2>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">测试配置</label>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="text-xs text-gray-600">数据大小</label>
+                                    <select id="testDataSize" class="w-full px-2 py-1 border border-gray-300 rounded text-sm">
+                                        <option value="1024">1KB</option>
+                                        <option value="10240">10KB</option>
+                                        <option value="102400">100KB</option>
+                                        <option value="1048576">1MB</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="text-xs text-gray-600">测试次数</label>
+                                    <select id="testIterations" class="w-full px-2 py-1 border border-gray-300 rounded text-sm">
+                                        <option value="10">10次</option>
+                                        <option value="100">100次</option>
+                                        <option value="1000">1000次</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button onclick="performanceTest()" id="perfTestBtn" class="w-full px-4 py-2 bg-orange-500 text-white rounded-md hover:bg-orange-600">
+                            <i class="fas fa-stopwatch mr-2"></i>开始性能测试
+                        </button>
+
+                        <div id="performanceResults" class="hidden">
+                            <div class="bg-white p-3 rounded border">
+                                <div class="grid grid-cols-2 gap-4 text-sm">
+                                    <div class="text-center">
+                                        <div class="font-bold text-blue-600" id="encryptTime">0ms</div>
+                                        <div class="text-xs text-gray-600">平均加密时间</div>
+                                    </div>
+                                    <div class="text-center">
+                                        <div class="font-bold text-red-600" id="decryptTime">0ms</div>
+                                        <div class="text-xs text-gray-600">平均解密时间</div>
+                                    </div>
+                                    <div class="text-center">
+                                        <div class="font-bold text-green-600" id="throughput">0KB/s</div>
+                                        <div class="text-xs text-gray-600">处理速度</div>
+                                    </div>
+                                    <div class="text-center">
+                                        <div class="font-bold text-purple-600" id="efficiency">0%</div>
+                                        <div class="text-xs text-gray-600">效率评分</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 操作历史和快速工具 -->
+            <div class="grid md:grid-cols-2 gap-6 mb-8">
+                <!-- 操作历史 -->
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-xl font-semibold">操作历史</h2>
+                        <div class="flex gap-2">
+                            <button onclick="exportHistory()" class="px-2 py-1 bg-blue-500 text-white rounded text-xs hover:bg-blue-600">
+                                <i class="fas fa-download mr-1"></i>导出
+                            </button>
+                            <button onclick="clearHistory()" class="px-2 py-1 bg-red-500 text-white rounded text-xs hover:bg-red-600">
+                                <i class="fas fa-trash mr-1"></i>清空
+                            </button>
+                        </div>
+                    </div>
+                    <div id="operationHistory" class="bg-gray-50 rounded-lg p-4 h-64 overflow-y-auto">
+                        <div class="text-gray-500 text-center py-8">暂无操作记录</div>
+                    </div>
+                </div>
+
+                <!-- 快速工具 -->
+                <div>
+                    <h2 class="text-xl font-semibold mb-4">快速工具</h2>
+                    <div class="space-y-3">
+                        <button onclick="loadTestData()" class="w-full px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 text-left">
+                            <i class="fas fa-file-import mr-2"></i>加载测试数据
+                        </button>
+                        <button onclick="compareAlgorithms()" class="w-full px-4 py-2 bg-teal-500 text-white rounded-md hover:bg-teal-600 text-left">
+                            <i class="fas fa-balance-scale mr-2"></i>算法对比
+                        </button>
+                        <button onclick="keyDerivation()" class="w-full px-4 py-2 bg-indigo-500 text-white rounded-md hover:bg-indigo-600 text-left">
+                            <i class="fas fa-key mr-2"></i>密钥派生
+                        </button>
+                        <button onclick="securityAnalysis()" class="w-full px-4 py-2 bg-purple-500 text-white rounded-md hover:bg-purple-600 text-left">
+                            <i class="fas fa-search mr-2"></i>安全分析
+                        </button>
+                        <button onclick="clearAllData()" class="w-full px-4 py-2 bg-yellow-500 text-white rounded-md hover:bg-yellow-600 text-left">
+                            <i class="fas fa-eraser mr-2"></i>清空所有数据
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- DES算法说明 -->
+            <div class="bg-gray-50 rounded-lg p-6">
+                <h2 class="text-xl font-semibold mb-4 flex items-center">
+                    <i class="fas fa-info-circle mr-2"></i>DES算法说明
+                </h2>
+                
+                <div class="grid md:grid-cols-2 gap-6 text-sm">
+                    <div>
+                        <h4 class="font-semibold mb-3 text-blue-600">算法特点</h4>
+                        <ul class="space-y-2 text-gray-700">
+                            <li><strong>DES:</strong> 64位分组，56位有效密钥长度</li>
+                            <li><strong>3DES:</strong> 三次DES加密，168位有效密钥</li>
+                            <li><strong>分组模式:</strong> 支持CBC、ECB、CFB、OFB模式</li>
+                            <li><strong>填充方式:</strong> 多种填充算法支持</li>
+                        </ul>
+                    </div>
+                    
+                    <div>
+                        <h4 class="font-semibold mb-3 text-red-600">安全考虑</h4>
+                        <ul class="space-y-2 text-gray-700">
+                            <li><strong>DES已过时:</strong> 密钥长度不足，易被暴力破解</li>
+                            <li><strong>3DES较安全:</strong> 但性能较差，建议使用AES</li>
+                            <li><strong>ECB模式不安全:</strong> 相同明文产生相同密文</li>
+                            <li><strong>IV很重要:</strong> CBC等模式需要随机IV</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="mt-6 p-4 bg-red-50 rounded-lg border-l-4 border-red-400">
+                    <div class="flex items-center mb-2">
+                        <i class="fas fa-exclamation-circle text-red-500 mr-2"></i>
+                        <strong class="text-red-800">重要提醒</strong>
+                    </div>
+                    <ul class="text-sm text-red-700 space-y-1">
+                        <li>• DES加密强度不足，不推荐用于新项目</li>
+                        <li>• 生产环境推荐使用AES-256加密</li>
+                        <li>• 密钥和IV不要硬编码在代码中</li>
+                        <li>• 本工具主要用于教学和兼容性测试</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let operationHistory = [];
+        let currentAlgorithm = 'DES';
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            updateAlgorithm();
+            updateModeInfo();
+            loadHistory();
+            setupEventListeners();
+        });
+
+        // 设置事件监听器
+        function setupEventListeners() {
+            // 输入长度监听
+            document.getElementById('batchInput').addEventListener('input', function() {
+                const lines = this.value.split('\n').filter(line => line.trim()).length;
+                document.getElementById('batchInputLines').textContent = lines;
+            });
+        }
+
+        // 更新算法
+        function updateAlgorithm() {
+            const algorithm = document.querySelector('input[name="algorithm"]:checked').value;
+            currentAlgorithm = algorithm;
+            
+            const keyHelp = document.getElementById('keyHelp');
+            if (algorithm === 'DES') {
+                keyHelp.textContent = 'DES需要8字节(64位)密钥，其中56位有效';
+            } else {
+                keyHelp.textContent = '3DES需要16字节(128位)或24字节(192位)密钥';
+            }
+            
+            analyzeKey();
+        }
+
+        // 更新模式信息
+        function updateModeInfo() {
+            const mode = document.getElementById('cryptoMode').value;
+            const ivSection = document.getElementById('ivSection');
+            
+            if (mode === 'ECB') {
+                ivSection.classList.add('hidden');
+            } else {
+                ivSection.classList.remove('hidden');
+            }
+        }
+
+        // 生成密钥
+        function generateKey() {
+            const algorithm = currentAlgorithm;
+            let keyLength = algorithm === 'DES' ? 8 : 24; // DES: 8字节, 3DES: 24字节
+            
+            const key = Array.from({length: keyLength}, () => 
+                Math.floor(Math.random() * 256).toString(16).padStart(2, '0')
+            ).join('');
+            
+            document.getElementById('keyInput').value = key;
+            document.querySelector('input[name="keyFormat"][value="hex"]').checked = true;
+            analyzeKey();
+            
+            addToHistory('生成密钥', `成功生成${algorithm}密钥`);
+        }
+
+        // 生成IV
+        function generateIV() {
+            const iv = Array.from({length: 8}, () => 
+                Math.floor(Math.random() * 256).toString(16).padStart(2, '0')
+            ).join('');
+            
+            document.getElementById('ivInput').value = iv;
+            addToHistory('生成IV', '成功生成初始化向量');
+        }
+
+        // 分析密钥
+        function analyzeKey() {
+            const keyInput = document.getElementById('keyInput').value;
+            const keyFormat = document.querySelector('input[name="keyFormat"]:checked').value;
+            
+            if (!keyInput) {
+                updateKeyInfo(0, '未设置', '未设置', 0);
+                return;
+            }
+            
+            let keyBytes;
+            let keyLength = 0;
+            
+            try {
+                switch (keyFormat) {
+                    case 'text':
+                        keyBytes = new TextEncoder().encode(keyInput);
+                        keyLength = keyBytes.length;
+                        break;
+                    case 'hex':
+                        keyLength = keyInput.replace(/\s/g, '').length / 2;
+                        break;
+                    case 'base64':
+                        keyBytes = Uint8Array.from(atob(keyInput), c => c.charCodeAt(0));
+                        keyLength = keyBytes.length;
+                        break;
+                }
+                
+                const expectedLength = currentAlgorithm === 'DES' ? 8 : [16, 24];
+                let strength = 0;
+                let status = '长度不正确';
+                
+                if (currentAlgorithm === 'DES') {
+                    if (keyLength === 8) {
+                        strength = 40; // DES强度较低
+                        status = '有效';
+                    }
+                } else { // 3DES
+                    if (keyLength === 16 || keyLength === 24) {
+                        strength = keyLength === 24 ? 80 : 70;
+                        status = '有效';
+                    }
+                }
+                
+                updateKeyInfo(keyLength, currentAlgorithm, status, strength);
+                
+            } catch (error) {
+                updateKeyInfo(0, '解析失败', '格式错误', 0);
+            }
+        }
+
+        // 更新密钥信息
+        function updateKeyInfo(length, type, status, strength) {
+            document.getElementById('keyLength').textContent = length;
+            document.getElementById('keyType').textContent = type;
+            document.getElementById('keyStatus').textContent = status;
+            
+            const strengthBar = document.getElementById('keyStrengthBar');
+            const strengthText = document.getElementById('keyStrengthText');
+            
+            strengthBar.style.width = strength + '%';
+            
+            if (strength >= 70) {
+                strengthBar.className = 'key-strength-indicator strength-strong';
+                strengthText.textContent = '强';
+            } else if (strength >= 40) {
+                strengthBar.className = 'key-strength-indicator strength-medium';
+                strengthText.textContent = '中';
+            } else {
+                strengthBar.className = 'key-strength-indicator strength-weak';
+                strengthText.textContent = '弱';
+            }
+        }
+
+        // 转换密钥格式
+        function convertKeyFormat() {
+            // 这里可以实现密钥格式转换
+            analyzeKey();
+        }
+
+        // 获取CryptoJS配置
+        function getCryptoConfig() {
+            const algorithm = currentAlgorithm;
+            const mode = document.getElementById('cryptoMode').value;
+            const padding = document.getElementById('paddingMode').value;
+            const keyInput = document.getElementById('keyInput').value;
+            const keyFormat = document.querySelector('input[name="keyFormat"]:checked').value;
+            const ivInput = document.getElementById('ivInput').value;
+            
+            if (!keyInput) {
+                throw new Error('请输入密钥');
+            }
+            
+            // 处理密钥
+            let key;
+            switch (keyFormat) {
+                case 'text':
+                    key = CryptoJS.enc.Utf8.parse(keyInput);
+                    break;
+                case 'hex':
+                    key = CryptoJS.enc.Hex.parse(keyInput);
+                    break;
+                case 'base64':
+                    key = CryptoJS.enc.Base64.parse(keyInput);
+                    break;
+            }
+            
+            // 处理IV
+            let iv;
+            if (mode !== 'ECB' && ivInput) {
+                iv = CryptoJS.enc.Hex.parse(ivInput);
+            }
+            
+            // 构建配置
+            const config = {
+                mode: CryptoJS.mode[mode],
+                padding: CryptoJS.pad[padding]
+            };
+            
+            if (iv) {
+                config.iv = iv;
+            }
+            
+            return { key, config, algorithm };
+        }
+
+        // 加密数据
+        function encryptData() {
+            const plaintext = document.getElementById('encryptInput').value;
+            if (!plaintext) {
+                showNotification('请输入要加密的数据', 'error');
+                return;
+            }
+            
+            try {
+                const { key, config, algorithm } = getCryptoConfig();
+                
+                let encrypted;
+                if (algorithm === 'DES') {
+                    encrypted = CryptoJS.DES.encrypt(plaintext, key, config);
+                } else {
+                    encrypted = CryptoJS.TripleDES.encrypt(plaintext, key, config);
+                }
+                
+                let result;
+                if (document.getElementById('hexOutput').checked) {
+                    result = encrypted.ciphertext.toString(CryptoJS.enc.Hex);
+                } else {
+                    result = encrypted.toString();
+                }
+                
+                document.getElementById('encryptOutput').value = result;
+                document.getElementById('encryptOutputLength').textContent = result.length;
+                
+                addToHistory('数据加密', `成功使用${algorithm}加密数据`);
+                showNotification('数据加密成功', 'success');
+                
+            } catch (error) {
+                showNotification('加密失败: ' + error.message, 'error');
+                addToHistory('数据加密', `失败: ${error.message}`);
+            }
+        }
+
+        // 解密数据
+        function decryptData() {
+            const ciphertext = document.getElementById('decryptInput').value;
+            if (!ciphertext) {
+                showNotification('请输入要解密的数据', 'error');
+                return;
+            }
+            
+            try {
+                const { key, config, algorithm } = getCryptoConfig();
+                
+                let decrypted;
+                if (algorithm === 'DES') {
+                    if (document.getElementById('hexInput').checked) {
+                        const ciphertextWordArray = CryptoJS.enc.Hex.parse(ciphertext);
+                        decrypted = CryptoJS.DES.decrypt({ciphertext: ciphertextWordArray}, key, config);
+                    } else {
+                        decrypted = CryptoJS.DES.decrypt(ciphertext, key, config);
+                    }
+                } else {
+                    if (document.getElementById('hexInput').checked) {
+                        const ciphertextWordArray = CryptoJS.enc.Hex.parse(ciphertext);
+                        decrypted = CryptoJS.TripleDES.decrypt({ciphertext: ciphertextWordArray}, key, config);
+                    } else {
+                        decrypted = CryptoJS.TripleDES.decrypt(ciphertext, key, config);
+                    }
+                }
+                
+                const result = decrypted.toString(CryptoJS.enc.Utf8);
+                
+                if (!result) {
+                    throw new Error('解密失败，可能密钥或数据不正确');
+                }
+                
+                document.getElementById('decryptOutput').value = result;
+                document.getElementById('decryptOutputLength').textContent = result.length;
+                
+                addToHistory('数据解密', `成功使用${algorithm}解密数据`);
+                showNotification('数据解密成功', 'success');
+                
+            } catch (error) {
+                showNotification('解密失败: ' + error.message, 'error');
+                addToHistory('数据解密', `失败: ${error.message}`);
+            }
+        }
+
+        // 批量处理
+        function processBatch() {
+            const batchInput = document.getElementById('batchInput').value;
+            const operation = document.querySelector('input[name="batchOperation"]:checked').value;
+            
+            if (!batchInput.trim()) {
+                showNotification('请输入批量数据', 'error');
+                return;
+            }
+            
+            const lines = batchInput.split('\n').filter(line => line.trim());
+            if (lines.length === 0) {
+                showNotification('没有有效的数据行', 'error');
+                return;
+            }
+            
+            const progressDiv = document.getElementById('batchProgress');
+            const progressBar = document.getElementById('batchProgressBar');
+            const progressText = document.getElementById('batchProgressText');
+            
+            progressDiv.classList.remove('hidden');
+            
+            const results = [];
+            let processed = 0;
+            
+            try {
+                const { key, config, algorithm } = getCryptoConfig();
+                
+                lines.forEach((line, index) => {
+                    try {
+                        let result;
+                        if (operation === 'encrypt') {
+                            if (algorithm === 'DES') {
+                                result = CryptoJS.DES.encrypt(line, key, config).toString();
+                            } else {
+                                result = CryptoJS.TripleDES.encrypt(line, key, config).toString();
+                            }
+                        } else {
+                            if (algorithm === 'DES') {
+                                result = CryptoJS.DES.decrypt(line, key, config).toString(CryptoJS.enc.Utf8);
+                            } else {
+                                result = CryptoJS.TripleDES.decrypt(line, key, config).toString(CryptoJS.enc.Utf8);
+                            }
+                        }
+                        results.push(result);
+                    } catch (error) {
+                        results.push(`[错误: ${error.message}]`);
+                    }
+                    
+                    processed++;
+                    const progress = (processed / lines.length) * 100;
+                    progressBar.style.width = progress + '%';
+                    progressText.textContent = `处理进度: ${processed}/${lines.length}`;
+                });
+                
+                document.getElementById('batchOutput').value = results.join('\n');
+                addToHistory('批量处理', `成功处理${lines.length}条数据`);
+                showNotification('批量处理完成', 'success');
+                
+            } catch (error) {
+                showNotification('批量处理失败: ' + error.message, 'error');
+                addToHistory('批量处理', `失败: ${error.message}`);
+            } finally {
+                setTimeout(() => {
+                    progressDiv.classList.add('hidden');
+                }, 2000);
+            }
+        }
+
+        // 性能测试
+        function performanceTest() {
+            const dataSize = parseInt(document.getElementById('testDataSize').value);
+            const iterations = parseInt(document.getElementById('testIterations').value);
+            const testBtn = document.getElementById('perfTestBtn');
+            
+            testBtn.disabled = true;
+            testBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>测试中...';
+            
+            setTimeout(() => {
+                try {
+                    const { key, config, algorithm } = getCryptoConfig();
+                    
+                    // 生成测试数据
+                    const testData = 'A'.repeat(dataSize);
+                    
+                    // 加密性能测试
+                    const encryptStart = performance.now();
+                    for (let i = 0; i < iterations; i++) {
+                        if (algorithm === 'DES') {
+                            CryptoJS.DES.encrypt(testData, key, config);
+                        } else {
+                            CryptoJS.TripleDES.encrypt(testData, key, config);
+                        }
+                    }
+                    const encryptTime = (performance.now() - encryptStart) / iterations;
+                    
+                    // 解密性能测试
+                    const encrypted = algorithm === 'DES' ? 
+                        CryptoJS.DES.encrypt(testData, key, config) :
+                        CryptoJS.TripleDES.encrypt(testData, key, config);
+                    
+                    const decryptStart = performance.now();
+                    for (let i = 0; i < iterations; i++) {
+                        if (algorithm === 'DES') {
+                            CryptoJS.DES.decrypt(encrypted, key, config);
+                        } else {
+                            CryptoJS.TripleDES.decrypt(encrypted, key, config);
+                        }
+                    }
+                    const decryptTime = (performance.now() - decryptStart) / iterations;
+                    
+                    // 计算吞吐量
+                    const throughput = (dataSize / 1024) / (encryptTime / 1000);
+                    const efficiency = Math.min(100, Math.max(0, 100 - (encryptTime / 10)));
+                    
+                    // 显示结果
+                    document.getElementById('encryptTime').textContent = encryptTime.toFixed(2) + 'ms';
+                    document.getElementById('decryptTime').textContent = decryptTime.toFixed(2) + 'ms';
+                    document.getElementById('throughput').textContent = throughput.toFixed(2) + 'KB/s';
+                    document.getElementById('efficiency').textContent = efficiency.toFixed(1) + '%';
+                    
+                    document.getElementById('performanceResults').classList.remove('hidden');
+                    
+                    addToHistory('性能测试', `完成${algorithm}性能测试`);
+                    showNotification('性能测试完成', 'success');
+                    
+                } catch (error) {
+                    showNotification('性能测试失败: ' + error.message, 'error');
+                } finally {
+                    testBtn.disabled = false;
+                    testBtn.innerHTML = '<i class="fas fa-stopwatch mr-2"></i>开始性能测试';
+                }
+            }, 100);
+        }
+
+        // 更新输入长度
+        function updateInputLength(type) {
+            const input = document.getElementById(type + 'Input');
+            const lengthElement = document.getElementById(type + 'InputLength');
+            lengthElement.textContent = input.value.length;
+        }
+
+        // 复制结果
+        function copyResult(type) {
+            const output = document.getElementById(type + 'Output');
+            if (output.value) {
+                navigator.clipboard.writeText(output.value).then(() => {
+                    showNotification('已复制到剪贴板', 'success');
+                });
+            }
+        }
+
+        // 下载结果
+        function downloadResult(type) {
+            const output = document.getElementById(type + 'Output');
+            if (output.value) {
+                const filename = type === 'encrypt' ? 'encrypted_data.txt' : 'decrypted_data.txt';
+                downloadFile(output.value, filename, 'text/plain');
+            }
+        }
+
+        // 快速工具函数
+        function loadTestData() {
+            document.getElementById('encryptInput').value = 'Hello, this is a test message for DES encryption!';
+            document.getElementById('keyInput').value = currentAlgorithm === 'DES' ? 'secret12' : 'secret123456789012345678901234';
+            document.getElementById('ivInput').value = '1234567890abcdef';
+            
+            analyzeKey();
+            updateInputLength('encrypt');
+            showNotification('测试数据已加载', 'info');
+        }
+
+        function compareAlgorithms() {
+            alert('算法对比功能：\n\nDES:\n- 密钥长度: 56位有效\n- 分组大小: 64位\n- 安全性: 低\n- 性能: 快\n\n3DES:\n- 密钥长度: 112或168位有效\n- 分组大小: 64位\n- 安全性: 中等\n- 性能: 较慢\n\n推荐使用AES替代DES加密算法。');
+        }
+
+        function keyDerivation() {
+            const password = prompt('请输入密码用于密钥派生:');
+            if (password) {
+                const salt = CryptoJS.lib.WordArray.random(128/8);
+                const key = CryptoJS.PBKDF2(password, salt, {
+                    keySize: currentAlgorithm === 'DES' ? 64/32 : 192/32,
+                    iterations: 1000
+                });
+                
+                document.getElementById('keyInput').value = key.toString(CryptoJS.enc.Hex);
+                document.querySelector('input[name="keyFormat"][value="hex"]').checked = true;
+                analyzeKey();
+                
+                showNotification('密钥派生完成', 'success');
+                addToHistory('密钥派生', '从密码派生密钥');
+            }
+        }
+
+        function securityAnalysis() {
+            const analysis = currentAlgorithm === 'DES' ? 
+                '安全分析结果:\n\n- DES使用56位有效密钥，现已可被暴力破解\n- 建议仅用于兼容性需求\n- 推荐升级到AES-256加密' :
+                '安全分析结果:\n\n- 3DES相对较安全，但性能较差\n- 建议升级到AES加密算法\n- 避免使用ECB模式';
+            
+            alert(analysis);
+            addToHistory('安全分析', '完成安全分析');
+        }
+
+        function clearAllData() {
+            const inputs = ['encryptInput', 'decryptInput', 'batchInput', 'keyInput', 'ivInput'];
+            const outputs = ['encryptOutput', 'decryptOutput', 'batchOutput'];
+            
+            inputs.concat(outputs).forEach(id => {
+                document.getElementById(id).value = '';
+            });
+            
+            // 重置其他状态
+            document.getElementById('performanceResults').classList.add('hidden');
+            updateKeyInfo(0, '未设置', '未设置', 0);
+            
+            showNotification('所有数据已清空', 'info');
+        }
+
+        // 历史记录相关
+        function addToHistory(operation, result) {
+            const historyItem = {
+                operation,
+                result,
+                algorithm: currentAlgorithm,
+                timestamp: Date.now()
+            };
+            
+            operationHistory.unshift(historyItem);
+            if (operationHistory.length > 50) {
+                operationHistory = operationHistory.slice(0, 50);
+            }
+            
+            updateHistoryDisplay();
+            saveHistory();
+        }
+
+        function updateHistoryDisplay() {
+            const container = document.getElementById('operationHistory');
+            
+            if (operationHistory.length === 0) {
+                container.innerHTML = '<div class="text-gray-500 text-center py-8">暂无操作记录</div>';
+                return;
+            }
+            
+            const html = operationHistory.slice(0, 20).map(item => `
+                <div class="history-item bg-white p-3 rounded-md mb-2">
+                    <div class="flex justify-between items-center">
+                        <div class="font-medium text-gray-800">${item.operation}</div>
+                        <div class="flex items-center gap-2">
+                            <span class="algorithm-badge ${item.algorithm === 'DES' ? 'badge-des' : 'badge-3des'}">${item.algorithm}</span>
+                            <span class="text-xs text-gray-500">${new Date(item.timestamp).toLocaleTimeString()}</span>
+                        </div>
+                    </div>
+                    <div class="text-sm ${item.result.includes('成功') ? 'text-green-600' : item.result.includes('失败') ? 'text-red-600' : 'text-gray-600'} mt-1">
+                        ${item.result}
+                    </div>
+                </div>
+            `).join('');
+            
+            container.innerHTML = html;
+        }
+
+        function exportHistory() {
+            if (operationHistory.length === 0) {
+                showNotification('没有历史记录可导出', 'error');
+                return;
+            }
+            
+            const exportData = {
+                exportTime: new Date().toISOString(),
+                tool: 'DES加密工具',
+                history: operationHistory
+            };
+            
+            downloadFile(JSON.stringify(exportData, null, 2), 'des_history.json', 'application/json');
+            showNotification('历史记录已导出', 'success');
+        }
+
+        function clearHistory() {
+            operationHistory = [];
+            updateHistoryDisplay();
+            saveHistory();
+            showNotification('历史记录已清空', 'info');
+        }
+
+        function saveHistory() {
+            localStorage.setItem('desOperationHistory', JSON.stringify(operationHistory));
+        }
+
+        function loadHistory() {
+            const saved = localStorage.getItem('desOperationHistory');
+            if (saved) {
+                try {
+                    operationHistory = JSON.parse(saved);
+                    updateHistoryDisplay();
+                } catch (error) {
+                    console.error('加载历史记录失败:', error);
+                }
+            }
+        }
+
+        // 工具函数
+        function downloadFile(content, filename, contentType) {
+            const blob = new Blob([content], { type: contentType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function showNotification(message, type) {
+            const colors = {
+                success: 'bg-green-500',
+                error: 'bg-red-500',
+                warning: 'bg-yellow-500',
+                info: 'bg-blue-500'
+            };
+            
+            const notification = document.createElement('div');
+            notification.className = `fixed top-4 right-4 ${colors[type]} text-white px-4 py-2 rounded-md shadow-lg z-50 transition-all duration-300`;
+            notification.textContent = message;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.style.opacity = '0';
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>

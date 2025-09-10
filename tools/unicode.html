@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Unicode转换工具</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .unicode-char {
+            display: inline-block;
+            margin: 2px;
+            padding: 4px 8px;
+            background: #e5e7eb;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .char-display {
+            font-size: 2rem;
+            text-align: center;
+            padding: 20px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            margin: 10px 0;
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="flex items-center mb-8">
+            <button onclick="window.close()" class="mr-4 text-gray-600 hover:text-gray-800">
+                <i class="fas fa-arrow-left text-xl"></i>
+            </button>
+            <h1 class="text-3xl font-bold text-gray-800">Unicode转换工具</h1>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- 文本转Unicode -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold text-gray-800">文本转Unicode</h2>
+                    <div class="flex space-x-2">
+                        <button onclick="clearTextInput()" class="text-sm px-3 py-1 text-red-600 border border-red-600 rounded hover:bg-red-50">
+                            清空
+                        </button>
+                        <button onclick="loadSampleText()" class="text-sm px-3 py-1 text-blue-600 border border-blue-600 rounded hover:bg-blue-50">
+                            示例
+                        </button>
+                    </div>
+                </div>
+                
+                <textarea id="textInput" 
+                          placeholder="输入要转换为Unicode的文本..."
+                          class="w-full h-32 p-4 border border-gray-300 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          oninput="convertToUnicode()"></textarea>
+                
+                <div class="flex justify-between items-center mt-4">
+                    <div class="text-sm text-gray-600">
+                        字符数: <span id="textCharCount">0</span>
+                    </div>
+                    <div class="flex space-x-2">
+                        <select id="unicodeFormat" onchange="convertToUnicode()" class="text-sm border border-gray-300 rounded px-2 py-1">
+                            <option value="decimal">十进制 (&#123;)</option>
+                            <option value="hex" selected>十六进制 (&#x7B;)</option>
+                            <option value="u">Unicode (\\u007B)</option>
+                            <option value="U">Unicode+ (\\U0000007B)</option>
+                            <option value="css">CSS (\\7B)</option>
+                            <option value="json">JSON (\\u007B)</option>
+                            <option value="python">Python (\\u007b)</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="mt-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Unicode编码结果</label>
+                    <textarea id="unicodeOutput" readonly
+                              class="w-full h-32 p-4 border border-gray-300 rounded-lg text-sm resize-none bg-gray-50 font-mono"></textarea>
+                    <button onclick="copyUnicode()" class="mt-2 text-sm text-green-600 hover:text-green-800">
+                        <i class="fas fa-copy mr-1"></i>复制Unicode
+                    </button>
+                </div>
+            </div>
+
+            <!-- Unicode转文本 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold text-gray-800">Unicode转文本</h2>
+                    <div class="flex space-x-2">
+                        <button onclick="clearUnicodeInput()" class="text-sm px-3 py-1 text-red-600 border border-red-600 rounded hover:bg-red-50">
+                            清空
+                        </button>
+                        <button onclick="loadSampleUnicode()" class="text-sm px-3 py-1 text-green-600 border border-green-600 rounded hover:bg-green-50">
+                            示例
+                        </button>
+                    </div>
+                </div>
+                
+                <textarea id="unicodeInput" 
+                          placeholder="输入Unicode编码..."
+                          class="w-full h-32 p-4 border border-gray-300 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-green-500 font-mono"
+                          oninput="convertFromUnicode()"></textarea>
+                
+                <div class="flex justify-between items-center mt-4">
+                    <div class="text-sm text-gray-600">
+                        编码数量: <span id="unicodeCount">0</span>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button onclick="autoDetectFormat()" class="text-sm px-3 py-1 text-purple-600 border border-purple-600 rounded hover:bg-purple-50">
+                            自动识别
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="mt-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">解码结果</label>
+                    <textarea id="textOutput" readonly
+                              class="w-full h-32 p-4 border border-gray-300 rounded-lg text-sm resize-none bg-gray-50"></textarea>
+                    <button onclick="copyText()" class="mt-2 text-sm text-green-600 hover:text-green-800">
+                        <i class="fas fa-copy mr-1"></i>复制文本
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 字符详情 -->
+        <div class="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- 单字符分析 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">单字符分析</h3>
+                <div class="flex items-center space-x-4 mb-4">
+                    <input type="text" id="singleChar" placeholder="输入单个字符" maxlength="2"
+                           class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                           oninput="analyzeSingleChar()">
+                    <button onclick="getRandomChar()" class="px-3 py-2 bg-purple-500 text-white rounded hover:bg-purple-600">
+                        随机字符
+                    </button>
+                </div>
+                
+                <div id="charDisplay" class="char-display bg-gray-50">
+                    输入字符进行分析
+                </div>
+                
+                <div id="charDetails" class="space-y-2 text-sm">
+                    <!-- 字符详情将在这里显示 -->
+                </div>
+            </div>
+
+            <!-- Unicode范围查询 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">Unicode范围查询</h3>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Unicode范围</label>
+                        <select id="unicodeRange" onchange="showUnicodeRange()" class="w-full border border-gray-300 rounded-md px-3 py-2">
+                            <option value="">选择Unicode范围</option>
+                            <option value="0000-007F">基础拉丁文 (0000-007F)</option>
+                            <option value="0080-00FF">拉丁文补充-1 (0080-00FF)</option>
+                            <option value="4E00-9FFF">中日韩统一表意文字 (4E00-9FFF)</option>
+                            <option value="AC00-D7AF">朝鲜文音节 (AC00-D7AF)</option>
+                            <option value="0370-03FF">希腊文 (0370-03FF)</option>
+                            <option value="0400-04FF">西里尔文 (0400-04FF)</option>
+                            <option value="0590-05FF">希伯来文 (0590-05FF)</option>
+                            <option value="0600-06FF">阿拉伯文 (0600-06FF)</option>
+                            <option value="2000-206F">常用标点 (2000-206F)</option>
+                            <option value="20A0-20CF">货币符号 (20A0-20CF)</option>
+                            <option value="2600-26FF">杂项符号 (2600-26FF)</option>
+                            <option value="1F600-1F64F">表情符号 (1F600-1F64F)</option>
+                        </select>
+                    </div>
+                    
+                    <div class="flex space-x-2">
+                        <input type="text" id="customRangeStart" placeholder="起始 (如: 4E00)" maxlength="6"
+                               class="flex-1 px-3 py-2 border border-gray-300 rounded-md font-mono">
+                        <span class="self-center">-</span>
+                        <input type="text" id="customRangeEnd" placeholder="结束 (如: 4EFF)" maxlength="6"
+                               class="flex-1 px-3 py-2 border border-gray-300 rounded-md font-mono">
+                        <button onclick="showCustomRange()" class="px-4 py-2 bg-indigo-500 text-white rounded hover:bg-indigo-600">
+                            查询
+                        </button>
+                    </div>
+                </div>
+                
+                <div id="rangeDisplay" class="mt-4 max-h-64 overflow-y-auto border border-gray-300 rounded-lg p-4 bg-gray-50">
+                    选择范围查看字符
+                </div>
+            </div>
+        </div>
+
+        <!-- 批量转换和工具 -->
+        <div class="mt-8 grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- 批量转换 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">批量转换</h3>
+                <textarea id="batchInput" placeholder="每行一个字符或Unicode..."
+                          class="w-full h-32 p-3 border border-gray-300 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-yellow-500"></textarea>
+                <div class="flex space-x-2 mt-3">
+                    <button onclick="batchConvert('toUnicode')" class="flex-1 px-3 py-2 bg-yellow-500 text-white rounded hover:bg-yellow-600 text-sm">
+                        转Unicode
+                    </button>
+                    <button onclick="batchConvert('toText')" class="flex-1 px-3 py-2 bg-orange-500 text-white rounded hover:bg-orange-600 text-sm">
+                        转文本
+                    </button>
+                </div>
+                <div id="batchResult" class="mt-4 max-h-40 overflow-y-auto p-3 bg-gray-50 rounded-lg text-sm"></div>
+            </div>
+
+            <!-- Unicode验证 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">编码验证</h3>
+                <div class="space-y-3">
+                    <button onclick="validateUTF8()" class="w-full px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600">
+                        UTF-8 验证
+                    </button>
+                    <button onclick="validateUTF16()" class="w-full px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600">
+                        UTF-16 验证
+                    </button>
+                    <button onclick="findInvalidChars()" class="w-full px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600">
+                        查找非法字符
+                    </button>
+                    <button onclick="normalizeText()" class="w-full px-4 py-2 bg-purple-500 text-white rounded hover:bg-purple-600">
+                        文本标准化
+                    </button>
+                </div>
+                <div id="validationResult" class="mt-4 p-3 bg-gray-50 rounded-lg text-sm min-h-20"></div>
+            </div>
+
+            <!-- 编码转换 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">编码转换</h3>
+                <div class="space-y-3">
+                    <button onclick="convertEncoding('base64')" class="w-full px-4 py-2 bg-teal-500 text-white rounded hover:bg-teal-600">
+                        转Base64
+                    </button>
+                    <button onclick="convertEncoding('hex')" class="w-full px-4 py-2 bg-cyan-500 text-white rounded hover:bg-cyan-600">
+                        转十六进制
+                    </button>
+                    <button onclick="convertEncoding('percent')" class="w-full px-4 py-2 bg-indigo-500 text-white rounded hover:bg-indigo-600">
+                        百分号编码
+                    </button>
+                    <button onclick="convertEncoding('html')" class="w-full px-4 py-2 bg-pink-500 text-white rounded hover:bg-pink-600">
+                        HTML实体
+                    </button>
+                </div>
+                <div id="encodingResult" class="mt-4 p-3 bg-gray-50 rounded-lg text-sm min-h-20"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 文本转Unicode
+        function convertToUnicode() {
+            const text = document.getElementById('textInput').value;
+            const format = document.getElementById('unicodeFormat').value;
+            
+            document.getElementById('textCharCount').textContent = text.length;
+            
+            if (!text) {
+                document.getElementById('unicodeOutput').value = '';
+                return;
+            }
+            
+            let result = '';
+            for (let i = 0; i < text.length; i++) {
+                const codePoint = text.codePointAt(i);
+                const char = text.charAt(i);
+                
+                switch (format) {
+                    case 'decimal':
+                        result += `&#${codePoint};`;
+                        break;
+                    case 'hex':
+                        result += `&#x${codePoint.toString(16).toUpperCase()};`;
+                        break;
+                    case 'u':
+                        result += `\\u${codePoint.toString(16).toUpperCase().padStart(4, '0')}`;
+                        break;
+                    case 'U':
+                        result += `\\U${codePoint.toString(16).toUpperCase().padStart(8, '0')}`;
+                        break;
+                    case 'css':
+                        result += `\\${codePoint.toString(16).toUpperCase()} `;
+                        break;
+                    case 'json':
+                        result += `\\u${codePoint.toString(16).toUpperCase().padStart(4, '0')}`;
+                        break;
+                    case 'python':
+                        result += `\\u${codePoint.toString(16).toLowerCase().padStart(4, '0')}`;
+                        break;
+                }
+                
+                // 处理代理对
+                if (codePoint > 0xFFFF) {
+                    i++; // 跳过低代理位
+                }
+            }
+            
+            document.getElementById('unicodeOutput').value = result;
+        }
+
+        // Unicode转文本
+        function convertFromUnicode() {
+            const unicode = document.getElementById('unicodeInput').value;
+            
+            if (!unicode) {
+                document.getElementById('textOutput').value = '';
+                document.getElementById('unicodeCount').textContent = '0';
+                return;
+            }
+            
+            try {
+                let result = '';
+                
+                // 匹配各种Unicode格式
+                const patterns = [
+                    /&#(\d+);/g,                    // 十进制 &#123;
+                    /&#x([0-9a-fA-F]+);/g,          // 十六进制 &#x7B;
+                    /\\u([0-9a-fA-F]{4})/g,         // Unicode \u007B
+                    /\\U([0-9a-fA-F]{8})/g,         // Unicode+ \U0000007B
+                    /\\([0-9a-fA-F]+)\s/g,          // CSS \7B
+                    /U\+([0-9a-fA-F]+)/g            // U+007B
+                ];
+                
+                let text = unicode;
+                let matchCount = 0;
+                
+                patterns.forEach(pattern => {
+                    text = text.replace(pattern, (match, code) => {
+                        matchCount++;
+                        const codePoint = parseInt(code, pattern === patterns[0] ? 10 : 16);
+                        return String.fromCodePoint(codePoint);
+                    });
+                });
+                
+                document.getElementById('textOutput').value = text;
+                document.getElementById('unicodeCount').textContent = matchCount;
+            } catch (error) {
+                document.getElementById('textOutput').value = '转换错误: ' + error.message;
+            }
+        }
+
+        // 分析单字符
+        function analyzeSingleChar() {
+            const char = document.getElementById('singleChar').value;
+            const display = document.getElementById('charDisplay');
+            const details = document.getElementById('charDetails');
+            
+            if (!char || char.length === 0) {
+                display.textContent = '输入字符进行分析';
+                details.innerHTML = '';
+                return;
+            }
+            
+            const firstChar = char.charAt(0);
+            const codePoint = firstChar.codePointAt(0);
+            
+            display.textContent = firstChar;
+            
+            // 获取字符信息
+            const charName = getCharacterName(codePoint);
+            const block = getUnicodeBlock(codePoint);
+            const category = getCharacterCategory(firstChar);
+            
+            details.innerHTML = `
+                <div class="grid grid-cols-2 gap-2">
+                    <div><strong>字符:</strong> ${firstChar}</div>
+                    <div><strong>码点:</strong> U+${codePoint.toString(16).toUpperCase().padStart(4, '0')}</div>
+                    <div><strong>十进制:</strong> ${codePoint}</div>
+                    <div><strong>UTF-8:</strong> ${getUTF8Bytes(firstChar)}</div>
+                    <div class="col-span-2"><strong>名称:</strong> ${charName}</div>
+                    <div class="col-span-2"><strong>区块:</strong> ${block}</div>
+                    <div class="col-span-2"><strong>类别:</strong> ${category}</div>
+                </div>
+            `;
+        }
+
+        // 获取字符名称（简化版）
+        function getCharacterName(codePoint) {
+            if (codePoint >= 0x4E00 && codePoint <= 0x9FFF) {
+                return 'CJK统一表意文字';
+            } else if (codePoint >= 0x0020 && codePoint <= 0x007E) {
+                return 'ASCII字符';
+            } else if (codePoint >= 0x00A0 && codePoint <= 0x00FF) {
+                return '拉丁文补充';
+            } else if (codePoint >= 0x1F600 && codePoint <= 0x1F64F) {
+                return '表情符号';
+            } else {
+                return `Unicode字符 (U+${codePoint.toString(16).toUpperCase()})`;
+            }
+        }
+
+        // 获取Unicode区块
+        function getUnicodeBlock(codePoint) {
+            const blocks = {
+                [0x0000]: '基础拉丁文',
+                [0x0080]: '拉丁文补充-1',
+                [0x0100]: '拉丁文扩展-A',
+                [0x4E00]: '中日韩统一表意文字',
+                [0xAC00]: '朝鲜文音节',
+                [0x1F600]: '表情符号'
+            };
+            
+            let blockStart = 0;
+            for (const start of Object.keys(blocks).map(Number).sort((a, b) => b - a)) {
+                if (codePoint >= start) {
+                    blockStart = start;
+                    break;
+                }
+            }
+            
+            return blocks[blockStart] || '未知区块';
+        }
+
+        // 获取字符类别
+        function getCharacterCategory(char) {
+            if (/\p{L}/u.test(char)) return '字母';
+            if (/\p{N}/u.test(char)) return '数字';
+            if (/\p{P}/u.test(char)) return '标点';
+            if (/\p{S}/u.test(char)) return '符号';
+            if (/\p{Z}/u.test(char)) return '分隔符';
+            if (/\p{M}/u.test(char)) return '标记';
+            if (/\p{C}/u.test(char)) return '控制字符';
+            return '其他';
+        }
+
+        // 获取UTF-8字节
+        function getUTF8Bytes(char) {
+            const bytes = new TextEncoder().encode(char);
+            return Array.from(bytes).map(b => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+        }
+
+        // 显示Unicode范围
+        function showUnicodeRange() {
+            const range = document.getElementById('unicodeRange').value;
+            if (!range) return;
+            
+            const [start, end] = range.split('-').map(hex => parseInt(hex, 16));
+            displayCharRange(start, end);
+        }
+
+        // 显示自定义范围
+        function showCustomRange() {
+            const startHex = document.getElementById('customRangeStart').value;
+            const endHex = document.getElementById('customRangeEnd').value;
+            
+            if (!startHex || !endHex) {
+                alert('请输入起始和结束位置');
+                return;
+            }
+            
+            const start = parseInt(startHex, 16);
+            const end = parseInt(endHex, 16);
+            
+            if (isNaN(start) || isNaN(end) || start >= end) {
+                alert('无效的范围');
+                return;
+            }
+            
+            displayCharRange(start, end);
+        }
+
+        // 显示字符范围
+        function displayCharRange(start, end) {
+            const display = document.getElementById('rangeDisplay');
+            const maxChars = 200; // 限制显示数量
+            const actualEnd = Math.min(end, start + maxChars);
+            
+            let html = '';
+            for (let i = start; i <= actualEnd; i++) {
+                try {
+                    const char = String.fromCodePoint(i);
+                    html += `<span class="unicode-char" title="U+${i.toString(16).toUpperCase().padStart(4, '0')}">${char}</span>`;
+                } catch (e) {
+                    // 跳过无效字符
+                }
+            }
+            
+            if (actualEnd < end) {
+                html += '<div class="text-gray-500 mt-2">只显示前200个字符...</div>';
+            }
+            
+            display.innerHTML = html || '该范围内无有效字符';
+        }
+
+        // 随机字符
+        function getRandomChar() {
+            const ranges = [
+                [0x4E00, 0x4EFF], // 中文
+                [0x0041, 0x005A], // 大写字母
+                [0x0061, 0x007A], // 小写字母
+                [0x1F600, 0x1F64F] // 表情
+            ];
+            
+            const range = ranges[Math.floor(Math.random() * ranges.length)];
+            const codePoint = Math.floor(Math.random() * (range[1] - range[0] + 1)) + range[0];
+            const char = String.fromCodePoint(codePoint);
+            
+            document.getElementById('singleChar').value = char;
+            analyzeSingleChar();
+        }
+
+        // 批量转换
+        function batchConvert(type) {
+            const input = document.getElementById('batchInput').value.trim();
+            if (!input) {
+                alert('请输入要转换的内容');
+                return;
+            }
+            
+            const lines = input.split('\n').filter(line => line.trim());
+            const results = [];
+            
+            lines.forEach((line, index) => {
+                try {
+                    if (type === 'toUnicode') {
+                        const char = line.trim().charAt(0);
+                        const codePoint = char.codePointAt(0);
+                        results.push(`${char} → U+${codePoint.toString(16).toUpperCase().padStart(4, '0')}`);
+                    } else {
+                        // 尝试解析Unicode
+                        const match = line.match(/U\+([0-9a-fA-F]+)|\\u([0-9a-fA-F]{4})|&#x?([0-9a-fA-F]+);?/i);
+                        if (match) {
+                            const hex = match[1] || match[2] || match[3];
+                            const codePoint = parseInt(hex, 16);
+                            const char = String.fromCodePoint(codePoint);
+                            results.push(`${line.trim()} → ${char}`);
+                        } else {
+                            results.push(`${line.trim()} → 无法解析`);
+                        }
+                    }
+                } catch (e) {
+                    results.push(`${line.trim()} → 转换失败`);
+                }
+            });
+            
+            document.getElementById('batchResult').innerHTML = results.map(r => 
+                `<div class="py-1 border-b border-gray-200 last:border-b-0">${r}</div>`
+            ).join('');
+        }
+
+        // 自动检测格式
+        function autoDetectFormat() {
+            const input = document.getElementById('unicodeInput').value;
+            if (!input) return;
+            
+            const formats = [
+                { pattern: /&#\d+;/g, name: '十进制HTML实体' },
+                { pattern: /&#x[0-9a-fA-F]+;/g, name: '十六进制HTML实体' },
+                { pattern: /\\u[0-9a-fA-F]{4}/g, name: 'Unicode转义' },
+                { pattern: /\\U[0-9a-fA-F]{8}/g, name: 'Unicode+转义' },
+                { pattern: /U\+[0-9a-fA-F]+/g, name: 'Unicode码点' }
+            ];
+            
+            let detected = [];
+            formats.forEach(format => {
+                const matches = input.match(format.pattern);
+                if (matches) {
+                    detected.push(`${format.name}: ${matches.length}个`);
+                }
+            });
+            
+            if (detected.length > 0) {
+                alert('检测到格式:\n' + detected.join('\n'));
+            } else {
+                alert('未检测到已知的Unicode格式');
+            }
+        }
+
+        // 编码验证
+        function validateUTF8() {
+            const text = document.getElementById('textInput').value;
+            if (!text) {
+                document.getElementById('validationResult').innerHTML = '<div class="text-gray-500">请输入文本进行验证</div>';
+                return;
+            }
+            
+            try {
+                const encoded = new TextEncoder().encode(text);
+                const decoded = new TextDecoder().decode(encoded);
+                const isValid = decoded === text;
+                
+                document.getElementById('validationResult').innerHTML = `
+                    <div class="${isValid ? 'text-green-600' : 'text-red-600'}">
+                        ${isValid ? '✓' : '✗'} UTF-8编码${isValid ? '有效' : '无效'}
+                    </div>
+                    <div class="text-sm text-gray-600 mt-1">字节数: ${encoded.length}</div>
+                `;
+            } catch (e) {
+                document.getElementById('validationResult').innerHTML = '<div class="text-red-600">✗ UTF-8验证失败</div>';
+            }
+        }
+
+        // 清空和示例函数
+        function clearTextInput() {
+            document.getElementById('textInput').value = '';
+            document.getElementById('unicodeOutput').value = '';
+            document.getElementById('textCharCount').textContent = '0';
+        }
+
+        function clearUnicodeInput() {
+            document.getElementById('unicodeInput').value = '';
+            document.getElementById('textOutput').value = '';
+            document.getElementById('unicodeCount').textContent = '0';
+        }
+
+        function loadSampleText() {
+            document.getElementById('textInput').value = 'Hello 世界! 🌍 αβγ &#x1F600;';
+            convertToUnicode();
+        }
+
+        function loadSampleUnicode() {
+            document.getElementById('unicodeInput').value = '\\u4E16\\u754C &#x1F600; U+03B1 &#8364;';
+            convertFromUnicode();
+        }
+
+        function copyUnicode() {
+            const text = document.getElementById('unicodeOutput').value;
+            if (text) {
+                navigator.clipboard.writeText(text).then(() => alert('已复制Unicode'));
+            }
+        }
+
+        function copyText() {
+            const text = document.getElementById('textOutput').value;
+            if (text) {
+                navigator.clipboard.writeText(text).then(() => alert('已复制文本'));
+            }
+        }
+
+        // 占位符实现（实际需要完整实现）
+        function validateUTF16() { document.getElementById('validationResult').innerHTML = '<div class="text-blue-600">UTF-16验证功能</div>'; }
+        function findInvalidChars() { document.getElementById('validationResult').innerHTML = '<div class="text-blue-600">查找非法字符功能</div>'; }
+        function normalizeText() { document.getElementById('validationResult').innerHTML = '<div class="text-blue-600">文本标准化功能</div>'; }
+        function convertEncoding(type) { document.getElementById('encodingResult').innerHTML = `<div class="text-blue-600">${type}编码转换功能</div>`; }
+    </script>
+</body>
+</html>

@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JSON格式化工具</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet">
+    <style>
+        .json-container {
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+        }
+        pre[class*="language-"] {
+            margin: 0;
+            padding: 1rem;
+            background: #2d3748;
+            border-radius: 0.5rem;
+            overflow-x: auto;
+        }
+        .error-highlight {
+            background-color: #fed7d7;
+            border-color: #fc8181;
+        }
+        .success-highlight {
+            background-color: #c6f6d5;
+            border-color: #68d391;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="flex items-center mb-8">
+            <button onclick="window.close()" class="mr-4 text-gray-600 hover:text-gray-800">
+                <i class="fas fa-arrow-left text-xl"></i>
+            </button>
+            <h1 class="text-3xl font-bold text-gray-800">JSON格式化工具</h1>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- 输入区域 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold text-gray-800">JSON输入</h2>
+                    <div class="flex space-x-2">
+                        <button onclick="clearInput()" class="text-sm px-3 py-1 text-red-600 border border-red-600 rounded hover:bg-red-50">
+                            清空
+                        </button>
+                        <button onclick="loadSampleJson()" class="text-sm px-3 py-1 text-blue-600 border border-blue-600 rounded hover:bg-blue-50">
+                            示例数据
+                        </button>
+                    </div>
+                </div>
+                
+                <textarea id="jsonInput" 
+                          placeholder="在此处粘贴或输入您的JSON数据..."
+                          class="w-full h-96 p-4 border border-gray-300 rounded-lg font-mono text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                
+                <div class="flex justify-between items-center mt-4">
+                    <div id="inputStatus" class="text-sm"></div>
+                    <div class="flex space-x-2">
+                        <button onclick="formatJson()" class="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600">
+                            <i class="fas fa-magic mr-2"></i>格式化
+                        </button>
+                        <button onclick="minifyJson()" class="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600">
+                            <i class="fas fa-compress mr-2"></i>压缩
+                        </button>
+                        <button onclick="validateJson()" class="px-4 py-2 bg-yellow-500 text-white rounded hover:bg-yellow-600">
+                            <i class="fas fa-check-circle mr-2"></i>验证
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 输出区域 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold text-gray-800">格式化结果</h2>
+                    <div class="flex space-x-2">
+                        <button onclick="copyResult()" class="text-sm px-3 py-1 text-green-600 border border-green-600 rounded hover:bg-green-50">
+                            <i class="fas fa-copy mr-1"></i>复制
+                        </button>
+                        <button onclick="downloadJson()" class="text-sm px-3 py-1 text-purple-600 border border-purple-600 rounded hover:bg-purple-50">
+                            <i class="fas fa-download mr-1"></i>下载
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="json-container">
+                    <pre id="jsonOutput" class="h-96 overflow-auto border border-gray-300 rounded-lg"><code class="language-json">格式化后的JSON将显示在这里...</code></pre>
+                </div>
+                
+                <div class="flex justify-between items-center mt-4">
+                    <div id="outputStatus" class="text-sm"></div>
+                    <div class="flex items-center space-x-4 text-sm text-gray-600">
+                        <span>缩进：</span>
+                        <select id="indentSize" onchange="updateIndentation()" class="border border-gray-300 rounded px-2 py-1">
+                            <option value="2">2空格</option>
+                            <option value="4" selected>4空格</option>
+                            <option value="tab">Tab</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 工具栏 -->
+        <div class="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6">
+            <!-- JSON信息 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">JSON信息</h3>
+                <div class="space-y-2 text-sm">
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">字符数：</span>
+                        <span id="charCount">0</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">大小：</span>
+                        <span id="fileSize">0 B</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">对象数：</span>
+                        <span id="objectCount">0</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">数组数：</span>
+                        <span id="arrayCount">0</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">最大深度：</span>
+                        <span id="maxDepth">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- JSON操作 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">JSON操作</h3>
+                <div class="space-y-3">
+                    <button onclick="sortKeys()" class="w-full px-4 py-2 text-left text-sm bg-gray-50 hover:bg-gray-100 rounded">
+                        <i class="fas fa-sort-alpha-down mr-2"></i>排序键名
+                    </button>
+                    <button onclick="removeComments()" class="w-full px-4 py-2 text-left text-sm bg-gray-50 hover:bg-gray-100 rounded">
+                        <i class="fas fa-eraser mr-2"></i>移除注释
+                    </button>
+                    <button onclick="escapeJson()" class="w-full px-4 py-2 text-left text-sm bg-gray-50 hover:bg-gray-100 rounded">
+                        <i class="fas fa-shield-alt mr-2"></i>转义字符
+                    </button>
+                    <button onclick="unescapeJson()" class="w-full px-4 py-2 text-left text-sm bg-gray-50 hover:bg-gray-100 rounded">
+                        <i class="fas fa-unlock mr-2"></i>反转义字符
+                    </button>
+                </div>
+            </div>
+
+            <!-- 错误信息 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">验证结果</h3>
+                <div id="validationResult" class="text-sm">
+                    <div class="text-gray-500">请输入JSON数据进行验证</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-json.min.js"></script>
+    
+    <script>
+        let currentJson = null;
+        
+        // 格式化JSON
+        function formatJson() {
+            const input = document.getElementById('jsonInput').value.trim();
+            if (!input) {
+                alert('请输入JSON数据');
+                return;
+            }
+
+            try {
+                currentJson = JSON.parse(input);
+                const indentSize = getIndentSize();
+                const formatted = JSON.stringify(currentJson, null, indentSize);
+                displayResult(formatted);
+                updateJsonInfo(formatted);
+                showValidationResult(true, '✓ JSON格式有效');
+            } catch (error) {
+                showValidationResult(false, '✗ JSON格式错误：' + error.message);
+                highlightError(error);
+            }
+        }
+
+        // 压缩JSON
+        function minifyJson() {
+            const input = document.getElementById('jsonInput').value.trim();
+            if (!input) {
+                alert('请输入JSON数据');
+                return;
+            }
+
+            try {
+                currentJson = JSON.parse(input);
+                const minified = JSON.stringify(currentJson);
+                displayResult(minified);
+                updateJsonInfo(minified);
+                showValidationResult(true, '✓ JSON已压缩');
+            } catch (error) {
+                showValidationResult(false, '✗ JSON格式错误：' + error.message);
+            }
+        }
+
+        // 验证JSON
+        function validateJson() {
+            const input = document.getElementById('jsonInput').value.trim();
+            if (!input) {
+                showValidationResult(false, '请输入JSON数据');
+                return;
+            }
+
+            try {
+                currentJson = JSON.parse(input);
+                showValidationResult(true, '✓ JSON格式有效');
+                updateJsonInfo(input);
+            } catch (error) {
+                showValidationResult(false, '✗ JSON格式错误：' + error.message);
+                highlightError(error);
+            }
+        }
+
+        // 显示结果
+        function displayResult(jsonString) {
+            const output = document.getElementById('jsonOutput');
+            output.innerHTML = `<code class="language-json">${Prism.highlight(jsonString, Prism.languages.json, 'json')}</code>`;
+        }
+
+        // 获取缩进大小
+        function getIndentSize() {
+            const indentSelect = document.getElementById('indentSize');
+            const value = indentSelect.value;
+            return value === 'tab' ? '\t' : parseInt(value);
+        }
+
+        // 更新缩进
+        function updateIndentation() {
+            if (currentJson) {
+                const indentSize = getIndentSize();
+                const formatted = JSON.stringify(currentJson, null, indentSize);
+                displayResult(formatted);
+            }
+        }
+
+        // 更新JSON信息
+        function updateJsonInfo(jsonString) {
+            const charCount = jsonString.length;
+            const fileSize = new Blob([jsonString]).size;
+            
+            document.getElementById('charCount').textContent = charCount.toLocaleString();
+            document.getElementById('fileSize').textContent = formatFileSize(fileSize);
+            
+            if (currentJson) {
+                const stats = analyzeJson(currentJson);
+                document.getElementById('objectCount').textContent = stats.objects;
+                document.getElementById('arrayCount').textContent = stats.arrays;
+                document.getElementById('maxDepth').textContent = stats.maxDepth;
+            }
+        }
+
+        // 分析JSON结构
+        function analyzeJson(obj, depth = 1) {
+            let objects = 0;
+            let arrays = 0;
+            let maxDepth = depth;
+
+            if (Array.isArray(obj)) {
+                arrays++;
+                obj.forEach(item => {
+                    if (typeof item === 'object' && item !== null) {
+                        const stats = analyzeJson(item, depth + 1);
+                        objects += stats.objects;
+                        arrays += stats.arrays;
+                        maxDepth = Math.max(maxDepth, stats.maxDepth);
+                    }
+                });
+            } else if (typeof obj === 'object' && obj !== null) {
+                objects++;
+                Object.values(obj).forEach(value => {
+                    if (typeof value === 'object' && value !== null) {
+                        const stats = analyzeJson(value, depth + 1);
+                        objects += stats.objects;
+                        arrays += stats.arrays;
+                        maxDepth = Math.max(maxDepth, stats.maxDepth);
+                    }
+                });
+            }
+
+            return { objects, arrays, maxDepth };
+        }
+
+        // 格式化文件大小
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        // 显示验证结果
+        function showValidationResult(isValid, message) {
+            const result = document.getElementById('validationResult');
+            result.innerHTML = `<div class="p-3 rounded ${isValid ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">${message}</div>`;
+        }
+
+        // 高亮错误
+        function highlightError(error) {
+            const input = document.getElementById('jsonInput');
+            input.classList.add('error-highlight');
+            setTimeout(() => input.classList.remove('error-highlight'), 3000);
+        }
+
+        // 复制结果
+        function copyResult() {
+            const output = document.getElementById('jsonOutput');
+            const text = output.textContent;
+            if (text && text !== '格式化后的JSON将显示在这里...') {
+                navigator.clipboard.writeText(text).then(() => {
+                    alert('已复制到剪贴板');
+                });
+            } else {
+                alert('没有可复制的内容');
+            }
+        }
+
+        // 下载JSON
+        function downloadJson() {
+            const output = document.getElementById('jsonOutput');
+            const text = output.textContent;
+            if (text && text !== '格式化后的JSON将显示在这里...') {
+                const blob = new Blob([text], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'formatted.json';
+                a.click();
+                URL.revokeObjectURL(url);
+            } else {
+                alert('没有可下载的内容');
+            }
+        }
+
+        // 清空输入
+        function clearInput() {
+            document.getElementById('jsonInput').value = '';
+            document.getElementById('jsonOutput').innerHTML = '<code class="language-json">格式化后的JSON将显示在这里...</code>';
+            document.getElementById('validationResult').innerHTML = '<div class="text-gray-500">请输入JSON数据进行验证</div>';
+            currentJson = null;
+            updateJsonInfo('');
+        }
+
+        // 加载示例JSON
+        function loadSampleJson() {
+            const sampleJson = {
+                "name": "张三",
+                "age": 30,
+                "city": "北京",
+                "isMarried": true,
+                "hobbies": ["读书", "游泳", "旅游"],
+                "address": {
+                    "street": "长安街1号",
+                    "zipCode": "100000",
+                    "coordinates": {
+                        "latitude": 39.9042,
+                        "longitude": 116.4074
+                    }
+                },
+                "children": [
+                    {
+                        "name": "小明",
+                        "age": 8,
+                        "school": "北京小学"
+                    },
+                    {
+                        "name": "小红",
+                        "age": 6,
+                        "school": "北京幼儿园"
+                    }
+                ],
+                "spouse": null
+            };
+            
+            document.getElementById('jsonInput').value = JSON.stringify(sampleJson, null, 2);
+        }
+
+        // 排序键名
+        function sortKeys() {
+            if (!currentJson) {
+                alert('请先格式化JSON');
+                return;
+            }
+            
+            const sorted = sortObjectKeys(currentJson);
+            const indentSize = getIndentSize();
+            const formatted = JSON.stringify(sorted, null, indentSize);
+            displayResult(formatted);
+            currentJson = sorted;
+        }
+
+        // 递归排序对象键名
+        function sortObjectKeys(obj) {
+            if (Array.isArray(obj)) {
+                return obj.map(sortObjectKeys);
+            } else if (typeof obj === 'object' && obj !== null) {
+                const sorted = {};
+                Object.keys(obj).sort().forEach(key => {
+                    sorted[key] = sortObjectKeys(obj[key]);
+                });
+                return sorted;
+            }
+            return obj;
+        }
+
+        // 移除注释（简单实现）
+        function removeComments() {
+            const input = document.getElementById('jsonInput').value;
+            const withoutComments = input
+                .replace(/\/\*[\s\S]*?\*\//g, '') // 移除块注释
+                .replace(/\/\/.*$/gm, ''); // 移除行注释
+            document.getElementById('jsonInput').value = withoutComments;
+        }
+
+        // 转义JSON字符串
+        function escapeJson() {
+            const input = document.getElementById('jsonInput').value;
+            if (input) {
+                const escaped = JSON.stringify(input);
+                displayResult(escaped);
+            }
+        }
+
+        // 反转义JSON字符串
+        function unescapeJson() {
+            const input = document.getElementById('jsonInput').value.trim();
+            if (input) {
+                try {
+                    const unescaped = JSON.parse(input);
+                    displayResult(typeof unescaped === 'string' ? unescaped : JSON.stringify(unescaped, null, 2));
+                } catch (error) {
+                    alert('无法反转义：' + error.message);
+                }
+            }
+        }
+
+        // 实时验证
+        document.getElementById('jsonInput').addEventListener('input', function() {
+            const input = this.value.trim();
+            if (input) {
+                updateJsonInfo(input);
+            }
+        });
+    </script>
+</body>
+</html>

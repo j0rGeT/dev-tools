@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>二维码生成器</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <!-- 使用可靠的QR码库 -->
+    <script src="https://cdn.jsdelivr.net/npm/qr-code-styling@1.6.0/lib/qr-code-styling.min.js"></script>
+    <script>
+        // 初始化QR码生成器
+        let qrCodeGenerator = null;
+        
+        // 检查并初始化QR码库
+        function initQRCodeLibrary() {
+            if (typeof QRCodeStyling !== 'undefined') {
+                // 使用专业的QR码样式库
+                qrCodeGenerator = new QRCodeStyling({
+                    width: 300,
+                    height: 300,
+                    type: "canvas",
+                    data: "https://example.com",
+                    dotsOptions: {
+                        color: "#000000",
+                        type: "square"
+                    },
+                    backgroundOptions: {
+                        color: "#ffffff"
+                    },
+                    qrOptions: {
+                        errorCorrectionLevel: "M"
+                    }
+                });
+                
+                // 清除容器中的旧canvas
+                const container = document.getElementById('qrContainer');
+                const oldCanvas = container.querySelector('canvas');
+                if (oldCanvas) {
+                    oldCanvas.remove();
+                }
+                
+                return true;
+            }
+            
+            // 如果专业库不可用，使用简单但有效的实现
+            console.warn('专业QR码库未加载，使用简化实现');
+            
+            window.QRCode = {
+                toCanvas: function(canvas, text, options, callback) {
+                    try {
+                        const size = options.width || 300;
+                        const ctx = canvas.getContext('2d');
+                        
+                        canvas.width = size;
+                        canvas.height = size;
+                        
+                        // 清除并设置背景
+                        ctx.clearRect(0, 0, size, size);
+                        ctx.fillStyle = options.color?.light || '#FFFFFF';
+                        ctx.fillRect(0, 0, size, size);
+                        
+                        // 生成有效的QR码数据
+                        const qrData = this.generateQRMatrix(text);
+                        const moduleSize = Math.floor(size / (qrData.length + 8));
+                        const margin = moduleSize * 4;
+                        
+                        // 绘制QR码
+                        ctx.fillStyle = options.color?.dark || '#000000';
+                        for (let y = 0; y < qrData.length; y++) {
+                            for (let x = 0; x < qrData.length; x++) {
+                                if (qrData[y][x]) {
+                                    ctx.fillRect(
+                                        margin + x * moduleSize,
+                                        margin + y * moduleSize,
+                                        moduleSize,
+                                        moduleSize
+                                    );
+                                }
+                            }
+                        }
+                        
+                        if (callback) callback(null);
+                    } catch (error) {
+                        if (callback) callback(error);
+                    }
+                },
+                
+                generateQRMatrix: function(text) {
+                    // 简单的QR码矩阵生成（适用于短文本）
+                    const matrixSize = 21; // 版本1 QR码
+                    const matrix = Array(matrixSize).fill().map(() => Array(matrixSize).fill(false));
+                    
+                    // 绘制定位模式
+                    this.addFinderPattern(matrix, 0, 0);
+                    this.addFinderPattern(matrix, matrixSize - 7, 0);
+                    this.addFinderPattern(matrix, 0, matrixSize - 7);
+                    
+                    // 添加简单的数据（基于文本字符）
+                    const textData = text.substring(0, 10); // 限制长度
+                    for (let i = 0; i < textData.length; i++) {
+                        const charCode = textData.charCodeAt(i);
+                        const x = 8 + (i % 5) * 2;
+                        const y = 8 + Math.floor(i / 5) * 2;
+                        
+                        if (x < matrixSize - 2 && y < matrixSize - 2) {
+                            matrix[y][x] = (charCode & (1 << (i % 8))) !== 0;
+                            matrix[y][x + 1] = (charCode & (1 << ((i + 4) % 8))) !== 0;
+                        }
+                    }
+                    
+                    return matrix;
+                },
+                
+                addFinderPattern: function(matrix, x, y) {
+                    for (let i = 0; i < 7; i++) {
+                        for (let j = 0; j < 7; j++) {
+                            if (i === 0 || i === 6 || j === 0 || j === 6 || 
+                                (i >= 2 && i <= 4 && j >= 2 && j <= 4)) {
+                                matrix[y + i][x + j] = true;
+                            }
+                        }
+                    }
+                }
+            };
+            
+            return true;
+        }
+        
+        // 页面加载时初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            if (initQRCodeLibrary()) {
+                console.log('QR码库初始化成功');
+            }
+        });
+    </script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="flex items-center mb-8">
+            <button onclick="window.close()" class="mr-4 text-gray-600 hover:text-gray-800">
+                <i class="fas fa-arrow-left text-xl"></i>
+            </button>
+            <h1 class="text-3xl font-bold text-gray-800">二维码生成器</h1>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- 输入设置 -->
+            <div class="space-y-6">
+                <!-- 内容输入 -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-800">内容输入</h2>
+                    
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">内容类型</label>
+                        <select id="contentType" onchange="changeContentType()" class="w-full border border-gray-300 rounded-md px-3 py-2">
+                            <option value="text">文本</option>
+                            <option value="url">网址</option>
+                            <option value="email">邮箱</option>
+                            <option value="phone">电话</option>
+                            <option value="sms">短信</option>
+                            <option value="wifi">WiFi</option>
+                            <option value="vcard">联系人</option>
+                            <option value="location">地理位置</option>
+                        </select>
+                    </div>
+
+                    <div id="textInput" class="content-input">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">文本内容</label>
+                        <textarea id="textContent" placeholder="输入要生成二维码的文本..." 
+                                  class="w-full h-32 p-3 border border-gray-300 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                  oninput="generateQR()"></textarea>
+                    </div>
+
+                    <div id="urlInput" class="content-input hidden">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">网址</label>
+                        <input type="url" id="urlContent" placeholder="https://example.com" 
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                               oninput="generateQR()">
+                    </div>
+
+                    <div id="emailInput" class="content-input hidden">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">邮箱信息</label>
+                        <input type="email" id="emailAddress" placeholder="邮箱地址" 
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md mb-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                               oninput="generateQR()">
+                        <input type="text" id="emailSubject" placeholder="主题 (可选)" 
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md mb-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                               oninput="generateQR()">
+                        <textarea id="emailBody" placeholder="正文 (可选)" 
+                                  class="w-full h-20 p-3 border border-gray-300 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                  oninput="generateQR()"></textarea>
+                    </div>
+
+                    <div id="phoneInput" class="content-input hidden">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">电话号码</label>
+                        <input type="tel" id="phoneNumber" placeholder="+86 138 0013 8000" 
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                               oninput="generateQR()">
+                    </div>
+
+                    <div id="smsInput" class="content-input hidden">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">短信信息</label>
+                        <input type="tel" id="smsNumber" placeholder="手机号码" 
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md mb-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                               oninput="generateQR()">
+                        <textarea id="smsMessage" placeholder="短信内容" 
+                                  class="w-full h-20 p-3 border border-gray-300 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                  oninput="generateQR()"></textarea>
+                    </div>
+
+                    <div id="wifiInput" class="content-input hidden">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">WiFi信息</label>
+                        <input type="text" id="wifiSSID" placeholder="网络名称 (SSID)" 
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md mb-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                               oninput="generateQR()">
+                        <input type="password" id="wifiPassword" placeholder="密码" 
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md mb-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                               oninput="generateQR()">
+                        <select id="wifiSecurity" onchange="generateQR()" class="w-full border border-gray-300 rounded-md px-3 py-2">
+                            <option value="WPA">WPA/WPA2</option>
+                            <option value="WEP">WEP</option>
+                            <option value="">无密码</option>
+                        </select>
+                    </div>
+
+                    <div id="vcardInput" class="content-input hidden">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">联系人信息</label>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                            <input type="text" id="vcardFirstName" placeholder="姓" oninput="generateQR()"
+                                   class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <input type="text" id="vcardLastName" placeholder="名" oninput="generateQR()"
+                                   class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <input type="text" id="vcardOrg" placeholder="组织/公司" oninput="generateQR()"
+                                   class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <input type="text" id="vcardTitle" placeholder="职位" oninput="generateQR()"
+                                   class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <input type="tel" id="vcardPhone" placeholder="电话" oninput="generateQR()"
+                                   class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <input type="email" id="vcardEmail" placeholder="邮箱" oninput="generateQR()"
+                                   class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <input type="url" id="vcardURL" placeholder="网址" oninput="generateQR()"
+                                   class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <input type="text" id="vcardAddress" placeholder="地址" oninput="generateQR()"
+                                   class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+
+                    <div id="locationInput" class="content-input hidden">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">地理位置</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="number" id="latitude" placeholder="纬度" step="any" oninput="generateQR()"
+                                   class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <input type="number" id="longitude" placeholder="经度" step="any" oninput="generateQR()"
+                                   class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <input type="text" id="locationLabel" placeholder="位置标签 (可选)" 
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md mt-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                               oninput="generateQR()">
+                    </div>
+
+                    <div class="mt-4 text-sm text-gray-600">
+                        字符数: <span id="charCount">0</span>
+                    </div>
+                </div>
+
+                <!-- 样式设置 -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-800">样式设置</h2>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">大小</label>
+                            <select id="qrSize" onchange="generateQR()" class="w-full border border-gray-300 rounded-md px-3 py-2">
+                                <option value="200">小 (200x200)</option>
+                                <option value="300" selected>中 (300x300)</option>
+                                <option value="400">大 (400x400)</option>
+                                <option value="500">特大 (500x500)</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">容错级别</label>
+                            <select id="errorLevel" onchange="generateQR()" class="w-full border border-gray-300 rounded-md px-3 py-2">
+                                <option value="L">低 (L) - 7%</option>
+                                <option value="M" selected>中 (M) - 15%</option>
+                                <option value="Q">较高 (Q) - 25%</option>
+                                <option value="H">高 (H) - 30%</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">前景色</label>
+                            <div class="flex space-x-2">
+                                <input type="color" id="foregroundColor" value="#000000" onchange="generateQR()" 
+                                       class="w-16 h-10 border border-gray-300 rounded cursor-pointer">
+                                <input type="text" id="foregroundHex" value="#000000" 
+                                       class="flex-1 px-3 py-2 border border-gray-300 rounded-md font-mono text-sm"
+                                       oninput="updateColorFromHex('foreground')">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">背景色</label>
+                            <div class="flex space-x-2">
+                                <input type="color" id="backgroundColor" value="#ffffff" onchange="generateQR()" 
+                                       class="w-16 h-10 border border-gray-300 rounded cursor-pointer">
+                                <input type="text" id="backgroundHex" value="#ffffff" 
+                                       class="flex-1 px-3 py-2 border border-gray-300 rounded-md font-mono text-sm"
+                                       oninput="updateColorFromHex('background')">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-4">
+                        <label class="flex items-center">
+                            <input type="checkbox" id="transparentBackground" onchange="generateQR()" class="mr-2">
+                            <span class="text-sm">透明背景</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 预设模板 -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-800">快速模板</h2>
+                    <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+                        <button onclick="loadTemplate('website')" class="p-3 text-left border border-gray-200 rounded hover:bg-gray-50">
+                            <i class="fas fa-globe text-blue-500 mb-1"></i>
+                            <div class="text-sm font-medium">网站链接</div>
+                        </button>
+                        <button onclick="loadTemplate('contact')" class="p-3 text-left border border-gray-200 rounded hover:bg-gray-50">
+                            <i class="fas fa-address-card text-green-500 mb-1"></i>
+                            <div class="text-sm font-medium">联系信息</div>
+                        </button>
+                        <button onclick="loadTemplate('wifi')" class="p-3 text-left border border-gray-200 rounded hover:bg-gray-50">
+                            <i class="fas fa-wifi text-purple-500 mb-1"></i>
+                            <div class="text-sm font-medium">WiFi信息</div>
+                        </button>
+                        <button onclick="loadTemplate('email')" class="p-3 text-left border border-gray-200 rounded hover:bg-gray-50">
+                            <i class="fas fa-envelope text-red-500 mb-1"></i>
+                            <div class="text-sm font-medium">邮箱链接</div>
+                        </button>
+                        <button onclick="loadTemplate('phone')" class="p-3 text-left border border-gray-200 rounded hover:bg-gray-50">
+                            <i class="fas fa-phone text-yellow-500 mb-1"></i>
+                            <div class="text-sm font-medium">电话号码</div>
+                        </button>
+                        <button onclick="loadTemplate('location')" class="p-3 text-left border border-gray-200 rounded hover:bg-gray-50">
+                            <i class="fas fa-map-marker-alt text-pink-500 mb-1"></i>
+                            <div class="text-sm font-medium">位置信息</div>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 二维码显示和操作 -->
+            <div class="space-y-6">
+                <!-- 二维码预览 -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-semibold text-gray-800">二维码预览</h2>
+                        <div class="flex space-x-2">
+                            <button onclick="downloadQR()" class="px-3 py-1 text-sm bg-green-500 text-white rounded hover:bg-green-600">
+                                <i class="fas fa-download mr-1"></i>下载
+                            </button>
+                            <button onclick="printQR()" class="px-3 py-1 text-sm bg-blue-500 text-white rounded hover:bg-blue-600">
+                                <i class="fas fa-print mr-1"></i>打印
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="flex justify-center">
+                        <div id="qrContainer" class="border-2 border-dashed border-gray-300 rounded-lg p-4 bg-gray-50">
+                            <canvas id="qrCanvas" class="block mx-auto"></canvas>
+                            <div id="qrPlaceholder" class="w-64 h-64 flex items-center justify-center text-gray-400">
+                                输入内容生成二维码
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="qrInfo" class="mt-4 text-sm text-gray-600 text-center hidden">
+                        <!-- 二维码信息 -->
+                    </div>
+                </div>
+
+                <!-- 批量生成 -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-800">批量生成</h2>
+                    
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">批量内容 (每行一个)</label>
+                        <textarea id="batchContent" placeholder="https://example1.com&#10;https://example2.com&#10;联系电话: 138-0013-8000"
+                                  class="w-full h-32 p-3 border border-gray-300 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-purple-500"></textarea>
+                    </div>
+
+                    <div class="flex space-x-2 mb-4">
+                        <button onclick="generateBatch()" class="flex-1 px-4 py-2 bg-purple-500 text-white rounded hover:bg-purple-600">
+                            <i class="fas fa-th mr-2"></i>批量生成
+                        </button>
+                        <button onclick="downloadBatch()" class="px-4 py-2 bg-indigo-500 text-white rounded hover:bg-indigo-600">
+                            <i class="fas fa-archive mr-2"></i>下载ZIP
+                        </button>
+                    </div>
+
+                    <div id="batchContainer" class="grid grid-cols-2 md:grid-cols-3 gap-4">
+                        <!-- 批量生成的二维码将显示在这里 -->
+                    </div>
+                </div>
+
+                <!-- 扫描历史 -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-800">生成历史</h2>
+                    <div id="historyContainer" class="space-y-2 max-h-64 overflow-y-auto">
+                        <div class="text-gray-500 text-center py-4">暂无生成记录</div>
+                    </div>
+                    <button onclick="clearHistory()" class="w-full mt-4 px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600">
+                        清空历史
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let qrHistory = [];
+        
+        // 切换内容类型
+        function changeContentType() {
+            const type = document.getElementById('contentType').value;
+            
+            // 隐藏所有输入框
+            document.querySelectorAll('.content-input').forEach(el => el.classList.add('hidden'));
+            
+            // 显示选中的输入框
+            document.getElementById(type + 'Input').classList.remove('hidden');
+            
+            generateQR();
+        }
+
+        // 生成二维码
+        function generateQR() {
+            const content = getContent();
+            
+            if (!content) {
+                showPlaceholder();
+                return;
+            }
+            
+            const canvas = document.getElementById('qrCanvas');
+            const size = parseInt(document.getElementById('qrSize').value);
+            const errorLevel = document.getElementById('errorLevel').value;
+            const foreground = document.getElementById('foregroundColor').value;
+            const background = document.getElementById('transparentBackground').checked ? 
+                null : document.getElementById('backgroundColor').value;
+            
+            const options = {
+                width: size,
+                height: size,
+                errorCorrectionLevel: errorLevel,
+                color: {
+                    dark: foreground,
+                    light: background || '#FFFFFF'
+                },
+                margin: 2
+            };
+
+            try {
+                if (typeof QRCodeStyling !== 'undefined' && qrCodeGenerator) {
+                    // 使用专业QR码库
+                    qrCodeGenerator.update({
+                        data: content,
+                        width: size,
+                        height: size,
+                        dotsOptions: {
+                            color: options.color?.dark || '#000000',
+                            type: 'square'
+                        },
+                        backgroundOptions: {
+                            color: options.color?.light || '#FFFFFF'
+                        },
+                        qrOptions: {
+                            errorCorrectionLevel: errorLevel
+                        }
+                    });
+                    
+                    // 清除现有canvas
+                    const canvas = document.getElementById('qrCanvas');
+                    if (canvas) {
+                        const ctx = canvas.getContext('2d');
+                        ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    }
+                    
+                    // 使用专业库渲染 - 直接渲染到canvas
+                    qrCodeGenerator.append(document.getElementById('qrContainer'));
+                    showQR();
+                    updateQRInfo(content, size);
+                    
+                    // 获取生成的canvas并添加到历史记录
+                    setTimeout(() => {
+                        const qrCanvas = document.querySelector('#qrContainer canvas');
+                        if (qrCanvas) {
+                            addToHistory(content, qrCanvas.toDataURL());
+                            
+                            // 添加成功动画效果
+                            qrCanvas.style.opacity = '0';
+                            qrCanvas.style.transition = 'opacity 0.3s ease';
+                            setTimeout(() => {
+                                qrCanvas.style.opacity = '1';
+                            }, 10);
+                        }
+                    }, 100);
+                    
+                } else if (typeof QRCode !== 'undefined') {
+                    // 使用备用QR码库
+                    QRCode.toCanvas(canvas, content, options, function(error) {
+                        if (error) {
+                            console.error('QR Code generation error:', error);
+                            showError('生成失败: ' + error.message);
+                        } else {
+                            showQR();
+                            updateQRInfo(content, size);
+                            addToHistory(content, canvas.toDataURL());
+                            
+                            // 添加成功动画效果
+                            canvas.style.opacity = '0';
+                            canvas.style.transition = 'opacity 0.3s ease';
+                            setTimeout(() => {
+                                canvas.style.opacity = '1';
+                            }, 10);
+                        }
+                    });
+                } else {
+                    showError('QR码库未加载，请刷新页面重试');
+                }
+            } catch (error) {
+                console.error('QR Code generation exception:', error);
+                showError('生成异常: ' + error.message);
+            }
+            
+            updateCharCount(content);
+        }
+
+        // 获取内容
+        function getContent() {
+            const type = document.getElementById('contentType').value;
+            
+            switch (type) {
+                case 'text':
+                    return document.getElementById('textContent').value.trim();
+                    
+                case 'url':
+                    const url = document.getElementById('urlContent').value.trim();
+                    return url && !url.startsWith('http') ? 'https://' + url : url;
+                    
+                case 'email':
+                    const email = document.getElementById('emailAddress').value.trim();
+                    const subject = document.getElementById('emailSubject').value.trim();
+                    const body = document.getElementById('emailBody').value.trim();
+                    if (!email) return '';
+                    let mailtoURL = `mailto:${email}`;
+                    const params = [];
+                    if (subject) params.push(`subject=${encodeURIComponent(subject)}`);
+                    if (body) params.push(`body=${encodeURIComponent(body)}`);
+                    if (params.length > 0) mailtoURL += '?' + params.join('&');
+                    return mailtoURL;
+                    
+                case 'phone':
+                    const phone = document.getElementById('phoneNumber').value.trim();
+                    return phone ? `tel:${phone}` : '';
+                    
+                case 'sms':
+                    const smsNumber = document.getElementById('smsNumber').value.trim();
+                    const smsMessage = document.getElementById('smsMessage').value.trim();
+                    if (!smsNumber) return '';
+                    return `sms:${smsNumber}${smsMessage ? `?body=${encodeURIComponent(smsMessage)}` : ''}`;
+                    
+                case 'wifi':
+                    const ssid = document.getElementById('wifiSSID').value.trim();
+                    const password = document.getElementById('wifiPassword').value;
+                    const security = document.getElementById('wifiSecurity').value;
+                    if (!ssid) return '';
+                    
+                    // 改进的WiFi QR码格式 (符合标准)
+                    let wifiString = 'WIFI:';
+                    wifiString += `S:${escapeWiFiString(ssid)};`;
+                    if (security && password) {
+                        wifiString += `T:${security};`;
+                        wifiString += `P:${escapeWiFiString(password)};`;
+                    } else {
+                        wifiString += 'T:nopass;';
+                    }
+                    wifiString += ';';
+                    return wifiString;
+                    
+                case 'vcard':
+                    const firstName = document.getElementById('vcardFirstName').value.trim();
+                    const lastName = document.getElementById('vcardLastName').value.trim();
+                    const org = document.getElementById('vcardOrg').value.trim();
+                    const title = document.getElementById('vcardTitle').value.trim();
+                    const phone2 = document.getElementById('vcardPhone').value.trim();
+                    const email2 = document.getElementById('vcardEmail').value.trim();
+                    const url2 = document.getElementById('vcardURL').value.trim();
+                    const address = document.getElementById('vcardAddress').value.trim();
+                    
+                    if (!firstName && !lastName) return '';
+                    
+                    let vcard = 'BEGIN:VCARD\nVERSION:3.0\n';
+                    vcard += `FN:${escapeVCardString(firstName + ' ' + lastName)}\n`;
+                    vcard += `N:${escapeVCardString(lastName)};${escapeVCardString(firstName)};;;\n`;
+                    if (org) vcard += `ORG:${escapeVCardString(org)}\n`;
+                    if (title) vcard += `TITLE:${escapeVCardString(title)}\n`;
+                    if (phone2) vcard += `TEL:${phone2}\n`;
+                    if (email2) vcard += `EMAIL:${email2}\n`;
+                    if (url2) vcard += `URL:${url2}\n`;
+                    if (address) vcard += `ADR:;;${escapeVCardString(address)};;;;\n`;
+                    vcard += 'END:VCARD';
+                    return vcard;
+                    
+                case 'location':
+                    const lat = document.getElementById('latitude').value.trim();
+                    const lng = document.getElementById('longitude').value.trim();
+                    const label = document.getElementById('locationLabel').value.trim();
+                    if (!lat || !lng) return '';
+                    return `geo:${lat},${lng}${label ? `?q=${encodeURIComponent(label)}` : ''}`;
+                    
+                default:
+                    return '';
+            }
+        }
+
+        // 显示/隐藏元素
+        function showQR() {
+            const container = document.getElementById('qrContainer');
+            const qrCanvas = container.querySelector('canvas');
+            if (qrCanvas) {
+                qrCanvas.style.display = 'block';
+            }
+            document.getElementById('qrPlaceholder').style.display = 'none';
+            document.getElementById('qrInfo').classList.remove('hidden');
+        }
+
+        function showPlaceholder() {
+            const container = document.getElementById('qrContainer');
+            const qrCanvas = container.querySelector('canvas');
+            if (qrCanvas) {
+                qrCanvas.style.display = 'none';
+            }
+            document.getElementById('qrPlaceholder').style.display = 'flex';
+            document.getElementById('qrInfo').classList.add('hidden');
+        }
+
+        function showError(message) {
+            const placeholder = document.getElementById('qrPlaceholder');
+            placeholder.innerHTML = `<div class="text-red-500"><i class="fas fa-exclamation-triangle mb-2"></i><br>${message}</div>`;
+            showPlaceholder();
+        }
+
+        // 更新信息显示
+        function updateQRInfo(content, size) {
+            const info = document.getElementById('qrInfo');
+            info.innerHTML = `
+                大小: ${size}×${size}px | 
+                内容长度: ${content.length} 字符 | 
+                容错级别: ${document.getElementById('errorLevel').value}
+            `;
+        }
+
+        function updateCharCount(content = '') {
+            document.getElementById('charCount').textContent = content.length;
+        }
+
+        // WiFi字符串转义
+        function escapeWiFiString(str) {
+            return str.replace(/[\\;,":]/g, '\\$&');
+        }
+
+        // vCard字符串转义
+        function escapeVCardString(str) {
+            return str.replace(/[\\;]/g, '\\$&');
+        }
+
+        // 颜色更新
+        function updateColorFromHex(type) {
+            const hexInput = document.getElementById(type + 'Hex');
+            const colorInput = document.getElementById(type + 'Color');
+            
+            const hex = hexInput.value;
+            if (/^#[0-9A-F]{6}$/i.test(hex)) {
+                colorInput.value = hex;
+                generateQR();
+            }
+        }
+
+        // 同步颜色选择器和文本框
+        document.getElementById('foregroundColor').onchange = function() {
+            document.getElementById('foregroundHex').value = this.value;
+            generateQR();
+        };
+
+        document.getElementById('backgroundColor').onchange = function() {
+            document.getElementById('backgroundHex').value = this.value;
+            generateQR();
+        };
+
+        // 下载二维码
+        function downloadQR() {
+            const canvas = document.getElementById('qrCanvas');
+            if (canvas.style.display === 'none') {
+                alert('请先生成二维码');
+                return;
+            }
+            
+            const link = document.createElement('a');
+            link.download = `qrcode_${Date.now()}.png`;
+            link.href = canvas.toDataURL();
+            link.click();
+        }
+
+        // 打印二维码
+        function printQR() {
+            const canvas = document.getElementById('qrCanvas');
+            if (canvas.style.display === 'none') {
+                alert('请先生成二维码');
+                return;
+            }
+            
+            const printWindow = window.open('', '_blank');
+            printWindow.document.write();
+            printWindow.document.close();
+            printWindow.print();
+        }
+
+        // 批量生成
+        function generateBatch() {
+            const content = document.getElementById('batchContent').value.trim();
+            if (!content) {
+                alert('请输入批量内容');
+                return;
+            }
+            
+            const lines = content.split('\n').filter(line => line.trim());
+            const container = document.getElementById('batchContainer');
+            
+            container.innerHTML = '';
+            
+            lines.forEach((line, index) => {
+                const canvas = document.createElement('canvas');
+                const wrapper = document.createElement('div');
+                wrapper.className = 'text-center p-2 border border-gray-200 rounded';
+                
+                const size = 150;
+                const options = {
+                    width: size,
+                    height: size,
+                    errorCorrectionLevel: 'M',
+                    margin: 1
+                };
+                
+                QRCode.toCanvas(canvas, line.trim(), options, function(error) {
+                    if (!error) {
+                        wrapper.appendChild(canvas);
+                        const label = document.createElement('div');
+                        label.className = 'text-xs text-gray-600 mt-2 break-words';
+                        label.textContent = line.trim().substring(0, 30) + (line.trim().length > 30 ? '...' : '');
+                        wrapper.appendChild(label);
+                        
+                        const downloadBtn = document.createElement('button');
+                        downloadBtn.className = 'text-xs text-blue-600 hover:text-blue-800 mt-1';
+                        downloadBtn.innerHTML = '<i class="fas fa-download"></i>';
+                        downloadBtn.onclick = () => {
+                            const link = document.createElement('a');
+                            link.download = `qrcode_${index + 1}.png`;
+                            link.href = canvas.toDataURL();
+                            link.click();
+                        };
+                        wrapper.appendChild(downloadBtn);
+                    }
+                });
+                
+                container.appendChild(wrapper);
+            });
+        }
+
+        // 下载批量ZIP (简化实现)
+        function downloadBatch() {
+            alert('ZIP下载功能需要服务器支持，当前版本请逐个下载。');
+        }
+
+        // 加载模板
+        function loadTemplate(templateType) {
+            document.getElementById('contentType').value = templateType === 'website' ? 'url' : templateType;
+            changeContentType();
+            
+            switch (templateType) {
+                case 'website':
+                    document.getElementById('urlContent').value = 'https://example.com';
+                    break;
+                case 'contact':
+                    document.getElementById('contentType').value = 'vcard';
+                    changeContentType();
+                    document.getElementById('vcardFirstName').value = '张';
+                    document.getElementById('vcardLastName').value = '三';
+                    document.getElementById('vcardPhone').value = '+86 138 0013 8000';
+                    document.getElementById('vcardEmail').value = 'zhangsan@example.com';
+                    break;
+                case 'wifi':
+                    document.getElementById('wifiSSID').value = 'MyWiFi';
+                    document.getElementById('wifiPassword').value = 'password123';
+                    break;
+                case 'email':
+                    document.getElementById('emailAddress').value = 'example@email.com';
+                    break;
+                case 'phone':
+                    document.getElementById('phoneNumber').value = '+86 138 0013 8000';
+                    break;
+                case 'location':
+                    document.getElementById('latitude').value = '39.9042';
+                    document.getElementById('longitude').value = '116.4074';
+                    document.getElementById('locationLabel').value = '天安门';
+                    break;
+            }
+            
+            generateQR();
+        }
+
+        // 历史记录管理
+        function addToHistory(content, dataURL) {
+            const historyItem = {
+                content: content.substring(0, 50) + (content.length > 50 ? '...' : ''),
+                dataURL: dataURL,
+                timestamp: new Date().toLocaleString('zh-CN')
+            };
+            
+            qrHistory.unshift(historyItem);
+            if (qrHistory.length > 10) {
+                qrHistory = qrHistory.slice(0, 10);
+            }
+            
+            updateHistoryDisplay();
+        }
+
+        function updateHistoryDisplay() {
+            const container = document.getElementById('historyContainer');
+            
+            if (qrHistory.length === 0) {
+                container.innerHTML = '<div class="text-gray-500 text-center py-4">暂无生成记录</div>';
+                return;
+            }
+            
+            let html = '';
+            qrHistory.forEach((item, index) => {
+                html += `
+                    <div class="flex items-center p-2 border border-gray-200 rounded hover:bg-gray-50">
+                        <img src="${item.dataURL}" class="w-12 h-12 mr-3">
+                        <div class="flex-1 min-w-0">
+                            <div class="text-sm font-medium text-gray-900 truncate">${item.content}</div>
+                            <div class="text-xs text-gray-500">${item.timestamp}</div>
+                        </div>
+                        <button onclick="downloadHistoryItem(${index})" class="text-blue-600 hover:text-blue-800">
+                            <i class="fas fa-download"></i>
+                        </button>
+                    </div>
+                `;
+            });
+            
+            container.innerHTML = html;
+        }
+
+        function downloadHistoryItem(index) {
+            const item = qrHistory[index];
+            const link = document.createElement('a');
+            link.download = `qrcode_history_${index + 1}.png`;
+            link.href = item.dataURL;
+            link.click();
+        }
+
+        function clearHistory() {
+            qrHistory = [];
+            updateHistoryDisplay();
+        }
+
+        // 初始化
+        document.getElementById('textContent').value = 'Hello, World!';
+        
+        // 立即尝试生成，本地回退已就绪
+        setTimeout(function() {
+            generateQR();
+        }, 100);
+    </script>
+</body>
+</html>

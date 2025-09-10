@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>代码对比工具</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/diff@5.1.0/dist/diff.min.js"></script>
+    <style>
+        .diff-container {
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        .diff-line {
+            display: flex;
+            align-items: flex-start;
+            margin: 0;
+            padding: 2px 8px;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+        .diff-line-number {
+            width: 40px;
+            text-align: right;
+            color: #666;
+            user-select: none;
+            padding-right: 8px;
+            flex-shrink: 0;
+        }
+        .diff-line-content {
+            flex: 1;
+            min-width: 0;
+        }
+        .diff-added {
+            background-color: #d4edda;
+            border-left: 3px solid #28a745;
+        }
+        .diff-removed {
+            background-color: #f8d7da;
+            border-left: 3px solid #dc3545;
+        }
+        .diff-modified {
+            background-color: #fff3cd;
+            border-left: 3px solid #ffc107;
+        }
+        .diff-context {
+            background-color: #f8f9fa;
+        }
+        .diff-highlight {
+            background-color: #fffbdd;
+            padding: 1px 2px;
+            border-radius: 2px;
+        }
+        .split-view {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1px;
+            background-color: #dee2e6;
+        }
+        .split-panel {
+            background-color: white;
+            overflow-x: auto;
+        }
+        .unified-view {
+            background-color: white;
+        }
+        .file-header {
+            background-color: #e9ecef;
+            font-weight: bold;
+            padding: 8px 12px;
+            border-bottom: 1px solid #dee2e6;
+        }
+        .stats-item {
+            text-align: center;
+            padding: 12px;
+            background-color: #f8f9fa;
+            border-radius: 6px;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="flex items-center mb-8">
+            <button onclick="window.close()" class="mr-4 text-gray-600 hover:text-gray-800">
+                <i class="fas fa-arrow-left text-xl"></i>
+            </button>
+            <h1 class="text-3xl font-bold text-gray-800">代码对比工具</h1>
+        </div>
+
+        <!-- 输入区域 -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+            <!-- 原始内容 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold text-gray-800">原始内容</h2>
+                    <div class="flex space-x-2">
+                        <button onclick="loadFile('original')" class="text-sm px-3 py-1 text-blue-600 border border-blue-600 rounded hover:bg-blue-50">
+                            <i class="fas fa-folder-open mr-1"></i>加载文件
+                        </button>
+                        <button onclick="clearContent('original')" class="text-sm px-3 py-1 text-red-600 border border-red-600 rounded hover:bg-red-50">
+                            清空
+                        </button>
+                        <button onclick="loadSample('original')" class="text-sm px-3 py-1 text-green-600 border border-green-600 rounded hover:bg-green-50">
+                            示例
+                        </button>
+                    </div>
+                </div>
+                
+                <input type="file" id="originalFile" class="hidden" accept=".txt,.js,.css,.html,.json,.md,.py,.java,.cpp,.c,.h" onchange="handleFileLoad('original', this.files[0])">
+                
+                <div class="mb-2">
+                    <input type="text" id="originalFileName" placeholder="文件名 (可选)" 
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                
+                <textarea id="originalContent" 
+                          placeholder="粘贴或输入原始内容..."
+                          class="w-full h-96 p-4 border border-gray-300 rounded-lg font-mono text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          oninput="updateStats('original')"></textarea>
+                
+                <div class="mt-4 grid grid-cols-3 gap-4 text-sm">
+                    <div class="stats-item">
+                        <div class="text-lg font-bold text-blue-600" id="originalLines">0</div>
+                        <div class="text-gray-600">行数</div>
+                    </div>
+                    <div class="stats-item">
+                        <div class="text-lg font-bold text-green-600" id="originalChars">0</div>
+                        <div class="text-gray-600">字符数</div>
+                    </div>
+                    <div class="stats-item">
+                        <div class="text-lg font-bold text-purple-600" id="originalSize">0 B</div>
+                        <div class="text-gray-600">大小</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 修改后内容 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold text-gray-800">修改后内容</h2>
+                    <div class="flex space-x-2">
+                        <button onclick="loadFile('modified')" class="text-sm px-3 py-1 text-blue-600 border border-blue-600 rounded hover:bg-blue-50">
+                            <i class="fas fa-folder-open mr-1"></i>加载文件
+                        </button>
+                        <button onclick="clearContent('modified')" class="text-sm px-3 py-1 text-red-600 border border-red-600 rounded hover:bg-red-50">
+                            清空
+                        </button>
+                        <button onclick="loadSample('modified')" class="text-sm px-3 py-1 text-green-600 border border-green-600 rounded hover:bg-green-50">
+                            示例
+                        </button>
+                    </div>
+                </div>
+                
+                <input type="file" id="modifiedFile" class="hidden" accept=".txt,.js,.css,.html,.json,.md,.py,.java,.cpp,.c,.h" onchange="handleFileLoad('modified', this.files[0])">
+                
+                <div class="mb-2">
+                    <input type="text" id="modifiedFileName" placeholder="文件名 (可选)" 
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
+                </div>
+                
+                <textarea id="modifiedContent" 
+                          placeholder="粘贴或输入修改后内容..."
+                          class="w-full h-96 p-4 border border-gray-300 rounded-lg font-mono text-sm resize-none focus:outline-none focus:ring-2 focus:ring-green-500"
+                          oninput="updateStats('modified')"></textarea>
+                
+                <div class="mt-4 grid grid-cols-3 gap-4 text-sm">
+                    <div class="stats-item">
+                        <div class="text-lg font-bold text-blue-600" id="modifiedLines">0</div>
+                        <div class="text-gray-600">行数</div>
+                    </div>
+                    <div class="stats-item">
+                        <div class="text-lg font-bold text-green-600" id="modifiedChars">0</div>
+                        <div class="text-gray-600">字符数</div>
+                    </div>
+                    <div class="stats-item">
+                        <div class="text-lg font-bold text-purple-600" id="modifiedSize">0 B</div>
+                        <div class="text-gray-600">大小</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 对比选项和操作 -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">对比模式</label>
+                    <select id="diffMode" class="w-full border border-gray-300 rounded-md px-3 py-2">
+                        <option value="lines">逐行对比</option>
+                        <option value="words">逐词对比</option>
+                        <option value="chars">逐字符对比</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">显示方式</label>
+                    <select id="viewMode" onchange="changeViewMode()" class="w-full border border-gray-300 rounded-md px-3 py-2">
+                        <option value="unified" selected>统一视图</option>
+                        <option value="split">分割视图</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">上下文行数</label>
+                    <select id="contextLines" class="w-full border border-gray-300 rounded-md px-3 py-2">
+                        <option value="0">无上下文</option>
+                        <option value="3" selected>3行</option>
+                        <option value="5">5行</option>
+                        <option value="10">10行</option>
+                        <option value="-1">完整文件</option>
+                    </select>
+                </div>
+                
+                <div class="flex items-end">
+                    <button onclick="performDiff()" class="w-full px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 font-medium">
+                        <i class="fas fa-exchange-alt mr-2"></i>开始对比
+                    </button>
+                </div>
+            </div>
+            
+            <div class="flex flex-wrap items-center gap-4 text-sm">
+                <label class="flex items-center">
+                    <input type="checkbox" id="ignoreWhitespace" class="mr-2">
+                    <span>忽略空白字符</span>
+                </label>
+                <label class="flex items-center">
+                    <input type="checkbox" id="ignoreCase" class="mr-2">
+                    <span>忽略大小写</span>
+                </label>
+                <label class="flex items-center">
+                    <input type="checkbox" id="showLineNumbers" checked class="mr-2" onchange="toggleLineNumbers()">
+                    <span>显示行号</span>
+                </label>
+                <label class="flex items-center">
+                    <input type="checkbox" id="wordWrap" onchange="toggleWordWrap()" class="mr-2">
+                    <span>自动换行</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- 对比结果 -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-semibold text-gray-800">对比结果</h2>
+                <div class="flex space-x-2">
+                    <button onclick="exportDiff()" class="text-sm px-3 py-1 text-purple-600 border border-purple-600 rounded hover:bg-purple-50">
+                        <i class="fas fa-download mr-1"></i>导出
+                    </button>
+                    <button onclick="copyDiff()" class="text-sm px-3 py-1 text-green-600 border border-green-600 rounded hover:bg-green-50">
+                        <i class="fas fa-copy mr-1"></i>复制
+                    </button>
+                    <button onclick="clearResult()" class="text-sm px-3 py-1 text-red-600 border border-red-600 rounded hover:bg-red-50">
+                        清空
+                    </button>
+                </div>
+            </div>
+            
+            <!-- 对比统计 -->
+            <div id="diffStats" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4 hidden">
+                <div class="stats-item">
+                    <div class="text-lg font-bold text-green-600" id="addedLines">0</div>
+                    <div class="text-gray-600">新增行</div>
+                </div>
+                <div class="stats-item">
+                    <div class="text-lg font-bold text-red-600" id="removedLines">0</div>
+                    <div class="text-gray-600">删除行</div>
+                </div>
+                <div class="stats-item">
+                    <div class="text-lg font-bold text-yellow-600" id="modifiedLines">0</div>
+                    <div class="text-gray-600">修改行</div>
+                </div>
+                <div class="stats-item">
+                    <div class="text-lg font-bold text-blue-600" id="similarityPercent">0%</div>
+                    <div class="text-gray-600">相似度</div>
+                </div>
+            </div>
+            
+            <!-- 对比内容显示区域 -->
+            <div id="diffResult" class="diff-container border border-gray-300 rounded-lg min-h-96 max-h-96 overflow-auto">
+                <div class="flex items-center justify-center h-96 text-gray-500">
+                    <div class="text-center">
+                        <i class="fas fa-code-branch text-4xl mb-4"></i>
+                        <p>点击"开始对比"查看差异</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 快速操作和工具 -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- 快速操作 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">快速操作</h3>
+                <div class="space-y-3">
+                    <button onclick="swapContent()" class="w-full px-4 py-2 bg-indigo-500 text-white rounded hover:bg-indigo-600 text-left">
+                        <i class="fas fa-exchange-alt mr-2"></i>交换内容
+                    </button>
+                    <button onclick="copyModifiedToOriginal()" class="w-full px-4 py-2 bg-cyan-500 text-white rounded hover:bg-cyan-600 text-left">
+                        <i class="fas fa-arrow-left mr-2"></i>复制修改→原始
+                    </button>
+                    <button onclick="copyOriginalToModified()" class="w-full px-4 py-2 bg-teal-500 text-white rounded hover:bg-teal-600 text-left">
+                        <i class="fas fa-arrow-right mr-2"></i>复制原始→修改
+                    </button>
+                    <button onclick="formatBothContents()" class="w-full px-4 py-2 bg-purple-500 text-white rounded hover:bg-purple-600 text-left">
+                        <i class="fas fa-magic mr-2"></i>格式化内容
+                    </button>
+                </div>
+            </div>
+
+            <!-- 对比历史 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">对比历史</h3>
+                <div id="diffHistory" class="space-y-2 max-h-64 overflow-y-auto">
+                    <div class="text-gray-500 text-center py-8">暂无对比记录</div>
+                </div>
+                <button onclick="clearHistory()" class="w-full mt-4 px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600">
+                    清空历史
+                </button>
+            </div>
+
+            <!-- 文件类型检测 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">文件信息</h3>
+                <div id="fileTypeInfo" class="space-y-3 text-sm">
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">原始文件类型:</span>
+                        <span id="originalFileType" class="font-medium">未知</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">修改文件类型:</span>
+                        <span id="modifiedFileType" class="font-medium">未知</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">编码格式:</span>
+                        <span id="fileEncoding" class="font-medium">UTF-8</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">换行符:</span>
+                        <span id="lineEnding" class="font-medium">LF</span>
+                    </div>
+                </div>
+                
+                <div class="mt-4 pt-4 border-t border-gray-200">
+                    <h4 class="font-medium text-gray-700 mb-2">语法高亮</h4>
+                    <select id="syntaxHighlight" onchange="applySyntaxHighlight()" class="w-full border border-gray-300 rounded-md px-3 py-2 text-sm">
+                        <option value="none">无高亮</option>
+                        <option value="javascript">JavaScript</option>
+                        <option value="css">CSS</option>
+                        <option value="html">HTML</option>
+                        <option value="json">JSON</option>
+                        <option value="python">Python</option>
+                        <option value="java">Java</option>
+                        <option value="cpp">C++</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let diffHistory = [];
+        let currentDiff = null;
+        
+        // 执行对比
+        function performDiff() {
+            const originalContent = document.getElementById('originalContent').value;
+            const modifiedContent = document.getElementById('modifiedContent').value;
+            
+            if (!originalContent && !modifiedContent) {
+                alert('请输入要对比的内容');
+                return;
+            }
+            
+            const diffMode = document.getElementById('diffMode').value;
+            const ignoreWhitespace = document.getElementById('ignoreWhitespace').checked;
+            const ignoreCase = document.getElementById('ignoreCase').checked;
+            
+            try {
+                let diff;
+                let processedOriginal = originalContent;
+                let processedModified = modifiedContent;
+                
+                // 预处理
+                if (ignoreWhitespace) {
+                    processedOriginal = processedOriginal.replace(/\s+/g, ' ').trim();
+                    processedModified = processedModified.replace(/\s+/g, ' ').trim();
+                }
+                
+                if (ignoreCase) {
+                    processedOriginal = processedOriginal.toLowerCase();
+                    processedModified = processedModified.toLowerCase();
+                }
+                
+                // 根据模式执行对比
+                switch (diffMode) {
+                    case 'lines':
+                        diff = Diff.diffLines(processedOriginal, processedModified);
+                        break;
+                    case 'words':
+                        diff = Diff.diffWords(processedOriginal, processedModified);
+                        break;
+                    case 'chars':
+                        diff = Diff.diffChars(processedOriginal, processedModified);
+                        break;
+                }
+                
+                currentDiff = diff;
+                displayDiff(diff, diffMode);
+                updateDiffStats(diff);
+                addToHistory(originalContent, modifiedContent, diffMode);
+                
+            } catch (error) {
+                alert('对比失败: ' + error.message);
+            }
+        }
+
+        // 显示对比结果
+        function displayDiff(diff, mode) {
+            const resultContainer = document.getElementById('diffResult');
+            const viewMode = document.getElementById('viewMode').value;
+            const showLineNumbers = document.getElementById('showLineNumbers').checked;
+            const contextLines = parseInt(document.getElementById('contextLines').value);
+            
+            if (viewMode === 'unified') {
+                displayUnifiedDiff(diff, mode, showLineNumbers, contextLines);
+            } else {
+                displaySplitDiff(diff, mode, showLineNumbers, contextLines);
+            }
+        }
+
+        // 统一视图显示
+        function displayUnifiedDiff(diff, mode, showLineNumbers, contextLines) {
+            const resultContainer = document.getElementById('diffResult');
+            resultContainer.className = 'diff-container unified-view border border-gray-300 rounded-lg min-h-96 max-h-96 overflow-auto';
+            
+            let html = '';
+            let lineNumber = 1;
+            
+            // 添加文件头
+            const originalFileName = document.getElementById('originalFileName').value || '原始文件';
+            const modifiedFileName = document.getElementById('modifiedFileName').value || '修改后文件';
+            
+            html += `<div class="file-header">--- ${originalFileName}</div>`;
+            html += `<div class="file-header">+++ ${modifiedFileName}</div>`;
+            
+            diff.forEach((part, index) => {
+                const lines = part.value.split('\n');
+                if (lines[lines.length - 1] === '') lines.pop(); // 移除最后的空行
+                
+                lines.forEach(line => {
+                    let cssClass = 'diff-context';
+                    let prefix = ' ';
+                    
+                    if (part.added) {
+                        cssClass = 'diff-added';
+                        prefix = '+';
+                    } else if (part.removed) {
+                        cssClass = 'diff-removed';
+                        prefix = '-';
+                    }
+                    
+                    const lineNumberDisplay = showLineNumbers ? 
+                        `<span class="diff-line-number">${lineNumber}</span>` : '';
+                    
+                    html += `
+                        <div class="diff-line ${cssClass}">
+                            ${lineNumberDisplay}
+                            <span class="diff-line-content">${prefix} ${escapeHtml(line)}</span>
+                        </div>
+                    `;
+                    
+                    if (!part.removed) lineNumber++;
+                });
+            });
+            
+            if (!html.trim()) {
+                html = '<div class="p-8 text-center text-gray-500">文件内容完全相同</div>';
+            }
+            
+            resultContainer.innerHTML = html;
+        }
+
+        // 分割视图显示
+        function displaySplitDiff(diff, mode, showLineNumbers, contextLines) {
+            const resultContainer = document.getElementById('diffResult');
+            resultContainer.className = 'diff-container split-view border border-gray-300 rounded-lg min-h-96 max-h-96 overflow-auto';
+            
+            const originalFileName = document.getElementById('originalFileName').value || '原始文件';
+            const modifiedFileName = document.getElementById('modifiedFileName').value || '修改后文件';
+            
+            let originalHtml = `<div class="file-header">${originalFileName}</div>`;
+            let modifiedHtml = `<div class="file-header">${modifiedFileName}</div>`;
+            
+            let originalLineNumber = 1;
+            let modifiedLineNumber = 1;
+            
+            diff.forEach(part => {
+                const lines = part.value.split('\n');
+                if (lines[lines.length - 1] === '') lines.pop();
+                
+                if (part.removed) {
+                    // 只在原始文件中显示
+                    lines.forEach(line => {
+                        const lineNumberDisplay = showLineNumbers ? 
+                            `<span class="diff-line-number">${originalLineNumber}</span>` : '';
+                        originalHtml += `
+                            <div class="diff-line diff-removed">
+                                ${lineNumberDisplay}
+                                <span class="diff-line-content">- ${escapeHtml(line)}</span>
+                            </div>
+                        `;
+                        originalLineNumber++;
+                    });
+                    
+                    // 在修改文件中添加空行占位
+                    lines.forEach(() => {
+                        modifiedHtml += `<div class="diff-line" style="visibility: hidden;"><span class="diff-line-content">&nbsp;</span></div>`;
+                    });
+                } else if (part.added) {
+                    // 只在修改文件中显示
+                    lines.forEach(line => {
+                        const lineNumberDisplay = showLineNumbers ? 
+                            `<span class="diff-line-number">${modifiedLineNumber}</span>` : '';
+                        modifiedHtml += `
+                            <div class="diff-line diff-added">
+                                ${lineNumberDisplay}
+                                <span class="diff-line-content">+ ${escapeHtml(line)}</span>
+                            </div>
+                        `;
+                        modifiedLineNumber++;
+                    });
+                    
+                    // 在原始文件中添加空行占位
+                    lines.forEach(() => {
+                        originalHtml += `<div class="diff-line" style="visibility: hidden;"><span class="diff-line-content">&nbsp;</span></div>`;
+                    });
+                } else {
+                    // 在两个文件中都显示
+                    lines.forEach(line => {
+                        const originalLineNumberDisplay = showLineNumbers ? 
+                            `<span class="diff-line-number">${originalLineNumber}</span>` : '';
+                        const modifiedLineNumberDisplay = showLineNumbers ? 
+                            `<span class="diff-line-number">${modifiedLineNumber}</span>` : '';
+                            
+                        originalHtml += `
+                            <div class="diff-line diff-context">
+                                ${originalLineNumberDisplay}
+                                <span class="diff-line-content">  ${escapeHtml(line)}</span>
+                            </div>
+                        `;
+                        modifiedHtml += `
+                            <div class="diff-line diff-context">
+                                ${modifiedLineNumberDisplay}
+                                <span class="diff-line-content">  ${escapeHtml(line)}</span>
+                            </div>
+                        `;
+                        originalLineNumber++;
+                        modifiedLineNumber++;
+                    });
+                }
+            });
+            
+            resultContainer.innerHTML = `
+                <div class="split-panel">${originalHtml}</div>
+                <div class="split-panel">${modifiedHtml}</div>
+            `;
+        }
+
+        // 更新对比统计
+        function updateDiffStats(diff) {
+            let added = 0, removed = 0, modified = 0;
+            let totalLines = 0;
+            
+            diff.forEach(part => {
+                const lines = part.value.split('\n').length - 1;
+                totalLines += lines;
+                
+                if (part.added) {
+                    added += lines;
+                } else if (part.removed) {
+                    removed += lines;
+                } else {
+                    // 上下文行不计入修改
+                }
+            });
+            
+            // 计算相似度
+            const similarity = totalLines > 0 ? 
+                Math.round(((totalLines - added - removed) / totalLines) * 100) : 100;
+            
+            document.getElementById('addedLines').textContent = added;
+            document.getElementById('removedLines').textContent = removed;
+            document.getElementById('modifiedLines').textContent = Math.min(added, removed);
+            document.getElementById('similarityPercent').textContent = similarity + '%';
+            
+            document.getElementById('diffStats').classList.remove('hidden');
+        }
+
+        // 文件处理
+        function loadFile(type) {
+            document.getElementById(type + 'File').click();
+        }
+
+        function handleFileLoad(type, file) {
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                document.getElementById(type + 'Content').value = e.target.result;
+                document.getElementById(type + 'FileName').value = file.name;
+                updateStats(type);
+                detectFileType(file.name, type);
+            };
+            reader.readAsText(file);
+        }
+
+        // 检测文件类型
+        function detectFileType(fileName, type) {
+            const extension = fileName.split('.').pop().toLowerCase();
+            const typeMap = {
+                'js': 'JavaScript',
+                'css': 'CSS',
+                'html': 'HTML',
+                'htm': 'HTML',
+                'json': 'JSON',
+                'py': 'Python',
+                'java': 'Java',
+                'cpp': 'C++',
+                'c': 'C',
+                'h': 'C Header',
+                'md': 'Markdown',
+                'txt': 'Text'
+            };
+            
+            const fileType = typeMap[extension] || '未知';
+            document.getElementById(type + 'FileType').textContent = fileType;
+            
+            // 自动设置语法高亮
+            if (extension && ['js', 'css', 'html', 'json', 'python', 'java', 'cpp'].includes(extension)) {
+                document.getElementById('syntaxHighlight').value = extension === 'py' ? 'python' : extension;
+            }
+        }
+
+        // 更新统计信息
+        function updateStats(type) {
+            const content = document.getElementById(type + 'Content').value;
+            const lines = content ? content.split('\n').length : 0;
+            const chars = content.length;
+            const size = new Blob([content]).size;
+            
+            document.getElementById(type + 'Lines').textContent = lines;
+            document.getElementById(type + 'Chars').textContent = chars.toLocaleString();
+            document.getElementById(type + 'Size').textContent = formatFileSize(size);
+        }
+
+        // 加载示例内容
+        function loadSample(type) {
+            const samples = {
+                original: `function calculateSum(numbers) {
+    let sum = 0;
+    for (let i = 0; i < numbers.length; i++) {
+        sum += numbers[i];
+    }
+    return sum;
+}
+
+const result = calculateSum([1, 2, 3, 4, 5]);
+console.log('Sum:', result);`,
+                modified: `function calculateSum(numbers) {
+    let total = 0;
+    for (const number of numbers) {
+        total += number;
+    }
+    return total;
+}
+
+function calculateAverage(numbers) {
+    const sum = calculateSum(numbers);
+    return numbers.length > 0 ? sum / numbers.length : 0;
+}
+
+const result = calculateSum([1, 2, 3, 4, 5]);
+const average = calculateAverage([1, 2, 3, 4, 5]);
+console.log('Sum:', result);
+console.log('Average:', average);`
+            };
+            
+            document.getElementById(type + 'Content').value = samples[type];
+            document.getElementById(type + 'FileName').value = type === 'original' ? 'original.js' : 'modified.js';
+            updateStats(type);
+            detectFileType('sample.js', type);
+        }
+
+        // 快速操作
+        function swapContent() {
+            const originalContent = document.getElementById('originalContent').value;
+            const modifiedContent = document.getElementById('modifiedContent').value;
+            const originalFileName = document.getElementById('originalFileName').value;
+            const modifiedFileName = document.getElementById('modifiedFileName').value;
+            
+            document.getElementById('originalContent').value = modifiedContent;
+            document.getElementById('modifiedContent').value = originalContent;
+            document.getElementById('originalFileName').value = modifiedFileName;
+            document.getElementById('modifiedFileName').value = originalFileName;
+            
+            updateStats('original');
+            updateStats('modified');
+        }
+
+        function copyModifiedToOriginal() {
+            const modifiedContent = document.getElementById('modifiedContent').value;
+            const modifiedFileName = document.getElementById('modifiedFileName').value;
+            
+            document.getElementById('originalContent').value = modifiedContent;
+            document.getElementById('originalFileName').value = modifiedFileName.replace('modified', 'original');
+            updateStats('original');
+        }
+
+        function copyOriginalToModified() {
+            const originalContent = document.getElementById('originalContent').value;
+            const originalFileName = document.getElementById('originalFileName').value;
+            
+            document.getElementById('modifiedContent').value = originalContent;
+            document.getElementById('modifiedFileName').value = originalFileName.replace('original', 'modified');
+            updateStats('modified');
+        }
+
+        // 历史记录管理
+        function addToHistory(originalContent, modifiedContent, diffMode) {
+            const historyItem = {
+                originalContent: originalContent.substring(0, 100) + (originalContent.length > 100 ? '...' : ''),
+                modifiedContent: modifiedContent.substring(0, 100) + (modifiedContent.length > 100 ? '...' : ''),
+                diffMode: diffMode,
+                timestamp: new Date().toLocaleString('zh-CN')
+            };
+            
+            diffHistory.unshift(historyItem);
+            if (diffHistory.length > 10) {
+                diffHistory = diffHistory.slice(0, 10);
+            }
+            
+            updateHistoryDisplay();
+        }
+
+        function updateHistoryDisplay() {
+            const container = document.getElementById('diffHistory');
+            
+            if (diffHistory.length === 0) {
+                container.innerHTML = '<div class="text-gray-500 text-center py-8">暂无对比记录</div>';
+                return;
+            }
+            
+            let html = '';
+            diffHistory.forEach((item, index) => {
+                html += `
+                    <div class="p-3 border border-gray-200 rounded hover:bg-gray-50 cursor-pointer" onclick="loadHistoryItem(${index})">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-sm font-medium text-blue-600">${item.diffMode}对比</span>
+                            <span class="text-xs text-gray-500">${item.timestamp}</span>
+                        </div>
+                        <div class="text-xs text-gray-600">
+                            <div>原始: ${item.originalContent}</div>
+                            <div>修改: ${item.modifiedContent}</div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            container.innerHTML = html;
+        }
+
+        function loadHistoryItem(index) {
+            // 这里可以实现加载历史对比项的功能
+            alert('加载历史对比功能开发中...');
+        }
+
+        function clearHistory() {
+            diffHistory = [];
+            updateHistoryDisplay();
+        }
+
+        // 视图控制
+        function changeViewMode() {
+            if (currentDiff) {
+                const diffMode = document.getElementById('diffMode').value;
+                displayDiff(currentDiff, diffMode);
+            }
+        }
+
+        function toggleLineNumbers() {
+            if (currentDiff) {
+                const diffMode = document.getElementById('diffMode').value;
+                displayDiff(currentDiff, diffMode);
+            }
+        }
+
+        function toggleWordWrap() {
+            const resultContainer = document.getElementById('diffResult');
+            const wordWrap = document.getElementById('wordWrap').checked;
+            
+            if (wordWrap) {
+                resultContainer.style.whiteSpace = 'pre-wrap';
+                resultContainer.style.wordBreak = 'break-word';
+            } else {
+                resultContainer.style.whiteSpace = 'pre';
+                resultContainer.style.wordBreak = 'normal';
+            }
+        }
+
+        // 导出和复制
+        function exportDiff() {
+            if (!currentDiff) {
+                alert('请先进行对比');
+                return;
+            }
+            
+            const originalFileName = document.getElementById('originalFileName').value || 'original';
+            const modifiedFileName = document.getElementById('modifiedFileName').value || 'modified';
+            
+            let content = `--- ${originalFileName}\n+++ ${modifiedFileName}\n`;
+            
+            currentDiff.forEach(part => {
+                const lines = part.value.split('\n');
+                if (lines[lines.length - 1] === '') lines.pop();
+                
+                lines.forEach(line => {
+                    if (part.added) {
+                        content += '+' + line + '\n';
+                    } else if (part.removed) {
+                        content += '-' + line + '\n';
+                    } else {
+                        content += ' ' + line + '\n';
+                    }
+                });
+            });
+            
+            const blob = new Blob([content], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'diff_result.patch';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function copyDiff() {
+            const resultContainer = document.getElementById('diffResult');
+            const text = resultContainer.textContent;
+            
+            if (text && !text.includes('点击"开始对比"')) {
+                navigator.clipboard.writeText(text).then(() => {
+                    alert('已复制到剪贴板');
+                });
+            } else {
+                alert('没有可复制的内容');
+            }
+        }
+
+        // 工具函数
+        function clearContent(type) {
+            document.getElementById(type + 'Content').value = '';
+            document.getElementById(type + 'FileName').value = '';
+            updateStats(type);
+        }
+
+        function clearResult() {
+            document.getElementById('diffResult').innerHTML = `
+                <div class="flex items-center justify-center h-96 text-gray-500">
+                    <div class="text-center">
+                        <i class="fas fa-code-branch text-4xl mb-4"></i>
+                        <p>点击"开始对比"查看差异</p>
+                    </div>
+                </div>
+            `;
+            document.getElementById('diffStats').classList.add('hidden');
+            currentDiff = null;
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // 占位符功能
+        function formatBothContents() { alert('内容格式化功能开发中...'); }
+        function applySyntaxHighlight() { alert('语法高亮功能开发中...'); }
+
+        // 初始化
+        updateStats('original');
+        updateStats('modified');
+        loadSample('original');
+        loadSample('modified');
+    </script>
+</body>
+</html>

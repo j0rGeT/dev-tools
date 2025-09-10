@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crontab计算器 - 工具箱</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .cron-field {
+            font-family: 'Courier New', 'Monaco', 'Menlo', monospace;
+            font-size: 16px;
+            font-weight: bold;
+            text-align: center;
+        }
+        .next-run-item {
+            transition: all 0.2s ease;
+        }
+        .next-run-item:hover {
+            background-color: #f0f9ff;
+            transform: translateX(4px);
+        }
+        .cron-help {
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+        }
+        .preset-item {
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: 1px solid #e5e7eb;
+        }
+        .preset-item:hover {
+            border-color: #3b82f6;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.1);
+            transform: translateY(-2px);
+        }
+        .field-description {
+            background: linear-gradient(45deg, #f3f4f6, #e5e7eb);
+            border-radius: 8px;
+            padding: 12px;
+            margin: 8px 0;
+        }
+        .validation-error {
+            border-color: #ef4444 !important;
+            background-color: #fef2f2 !important;
+        }
+        .validation-success {
+            border-color: #10b981 !important;
+            background-color: #f0fdf4 !important;
+        }
+        .countdown-timer {
+            font-family: 'Courier New', monospace;
+            font-size: 1.5rem;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+        .history-item {
+            border-left: 4px solid #e5e7eb;
+            transition: border-color 0.2s ease;
+        }
+        .history-item:hover {
+            border-left-color: #3b82f6;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="bg-white rounded-lg shadow-lg p-6">
+            <div class="flex items-center justify-between mb-6">
+                <div class="flex items-center">
+                    <i class="fas fa-clock text-3xl text-green-500 mr-3"></i>
+                    <h1 class="text-2xl font-bold text-gray-800">Crontab计算器</h1>
+                </div>
+                <button onclick="window.close()" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+
+            <!-- Cron表达式输入 -->
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold mb-4">Cron表达式</h2>
+                <div class="bg-gray-50 rounded-lg p-6">
+                    <!-- 表达式输入框 -->
+                    <div class="grid grid-cols-5 gap-4 mb-6">
+                        <div class="text-center">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">分钟 (0-59)</label>
+                            <input type="text" id="minute" value="*" 
+                                   class="cron-field w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                   oninput="updateCronExpression()">
+                        </div>
+                        <div class="text-center">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">小时 (0-23)</label>
+                            <input type="text" id="hour" value="*"
+                                   class="cron-field w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                   oninput="updateCronExpression()">
+                        </div>
+                        <div class="text-center">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">日 (1-31)</label>
+                            <input type="text" id="day" value="*"
+                                   class="cron-field w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                   oninput="updateCronExpression()">
+                        </div>
+                        <div class="text-center">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">月 (1-12)</label>
+                            <input type="text" id="month" value="*"
+                                   class="cron-field w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                   oninput="updateCronExpression()">
+                        </div>
+                        <div class="text-center">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">周 (0-7)</label>
+                            <input type="text" id="weekday" value="*"
+                                   class="cron-field w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                   oninput="updateCronExpression()">
+                        </div>
+                    </div>
+
+                    <!-- 完整表达式显示 -->
+                    <div class="mb-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">完整Cron表达式</label>
+                        <div class="flex">
+                            <input type="text" id="fullCron" readonly
+                                   class="flex-1 px-4 py-3 bg-gray-100 border border-gray-300 rounded-l-md font-mono text-lg font-bold text-center">
+                            <button onclick="copyExpression()" class="px-4 py-3 bg-blue-500 text-white rounded-r-md hover:bg-blue-600">
+                                <i class="fas fa-copy"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 表达式描述 -->
+                    <div id="cronDescription" class="field-description">
+                        <div class="text-lg font-semibold text-gray-800 mb-2">执行规则说明</div>
+                        <div class="text-gray-600">请输入有效的Cron表达式</div>
+                    </div>
+
+                    <!-- 验证状态 -->
+                    <div id="validationMessage" class="mt-2 text-sm hidden">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 预设模板 -->
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold mb-4">常用模板</h2>
+                <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div class="preset-item bg-white p-4 rounded-lg" onclick="loadPreset('0 * * * *')">
+                        <div class="font-bold text-blue-600">0 * * * *</div>
+                        <div class="text-sm text-gray-600">每小时执行一次</div>
+                    </div>
+                    <div class="preset-item bg-white p-4 rounded-lg" onclick="loadPreset('0 0 * * *')">
+                        <div class="font-bold text-green-600">0 0 * * *</div>
+                        <div class="text-sm text-gray-600">每天午夜执行</div>
+                    </div>
+                    <div class="preset-item bg-white p-4 rounded-lg" onclick="loadPreset('0 0 * * 1')">
+                        <div class="font-bold text-purple-600">0 0 * * 1</div>
+                        <div class="text-sm text-gray-600">每周一午夜执行</div>
+                    </div>
+                    <div class="preset-item bg-white p-4 rounded-lg" onclick="loadPreset('0 0 1 * *')">
+                        <div class="font-bold text-orange-600">0 0 1 * *</div>
+                        <div class="text-sm text-gray-600">每月1号午夜执行</div>
+                    </div>
+                    <div class="preset-item bg-white p-4 rounded-lg" onclick="loadPreset('*/5 * * * *')">
+                        <div class="font-bold text-red-600">*/5 * * * *</div>
+                        <div class="text-sm text-gray-600">每5分钟执行一次</div>
+                    </div>
+                    <div class="preset-item bg-white p-4 rounded-lg" onclick="loadPreset('0 9-17 * * 1-5')">
+                        <div class="font-bold text-indigo-600">0 9-17 * * 1-5</div>
+                        <div class="text-sm text-gray-600">工作日每小时执行</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 执行时间预览 -->
+            <div class="grid md:grid-cols-2 gap-6 mb-8">
+                <!-- 下次执行时间 -->
+                <div>
+                    <h2 class="text-xl font-semibold mb-4 flex items-center">
+                        <i class="fas fa-forward mr-2"></i>下次执行时间
+                    </h2>
+                    <div class="bg-blue-50 rounded-lg p-6">
+                        <div id="nextRunTime" class="text-2xl font-bold text-blue-600 mb-4 text-center">
+                            --
+                        </div>
+                        <div id="countdownTimer" class="countdown-timer text-center text-gray-600 mb-4">
+                            --:--:--
+                        </div>
+                        <div class="text-center">
+                            <button onclick="startCountdown()" id="countdownBtn" class="px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 text-sm">
+                                <i class="fas fa-play mr-2"></i>开始倒计时
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 后续执行时间 -->
+                <div>
+                    <h2 class="text-xl font-semibold mb-4 flex items-center">
+                        <i class="fas fa-list mr-2"></i>后续执行时间
+                    </h2>
+                    <div class="bg-gray-50 rounded-lg p-4 h-64 overflow-y-auto">
+                        <div id="upcomingRuns" class="space-y-2">
+                            <div class="text-gray-500 text-center py-8">请输入有效的Cron表达式</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 时间测试工具 -->
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold mb-4">时间测试工具</h2>
+                <div class="bg-gray-50 rounded-lg p-6">
+                    <div class="grid md:grid-cols-3 gap-4 mb-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">测试开始时间</label>
+                            <input type="datetime-local" id="testStartTime" 
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">测试结束时间</label>
+                            <input type="datetime-local" id="testEndTime" 
+                                   class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                        </div>
+                        <div class="flex items-end">
+                            <button onclick="calculateRuns()" class="w-full px-4 py-2 bg-green-500 text-white rounded-md hover:bg-green-600">
+                                <i class="fas fa-calculator mr-2"></i>计算执行次数
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div id="testResults" class="hidden">
+                        <div class="bg-white rounded-lg p-4 border">
+                            <div class="flex items-center justify-between mb-2">
+                                <h4 class="font-semibold">执行统计</h4>
+                                <div id="executionCount" class="text-2xl font-bold text-green-600">0</div>
+                            </div>
+                            <div class="text-sm text-gray-600 mb-4">在指定时间范围内的执行次数</div>
+                            
+                            <div class="max-h-32 overflow-y-auto">
+                                <div id="executionTimes" class="text-sm space-y-1">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 历史记录和工具 -->
+            <div class="grid md:grid-cols-2 gap-6 mb-8">
+                <!-- 历史记录 -->
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-xl font-semibold">使用历史</h2>
+                        <button onclick="clearHistory()" class="px-3 py-1 bg-red-500 text-white rounded text-sm hover:bg-red-600">
+                            <i class="fas fa-trash mr-1"></i>清空
+                        </button>
+                    </div>
+                    <div id="cronHistory" class="bg-gray-50 rounded-lg p-4 h-48 overflow-y-auto">
+                        <div class="text-gray-500 text-center py-8">暂无使用记录</div>
+                    </div>
+                </div>
+
+                <!-- 工具箱 -->
+                <div>
+                    <h2 class="text-xl font-semibold mb-4">工具箱</h2>
+                    <div class="space-y-3">
+                        <button onclick="generateRandomCron()" class="w-full px-4 py-2 bg-purple-500 text-white rounded-md hover:bg-purple-600 text-left">
+                            <i class="fas fa-random mr-2"></i>生成随机Cron表达式
+                        </button>
+                        <button onclick="convertFromDescription()" class="w-full px-4 py-2 bg-indigo-500 text-white rounded-md hover:bg-indigo-600 text-left">
+                            <i class="fas fa-magic mr-2"></i>从描述生成表达式
+                        </button>
+                        <button onclick="exportSchedule()" class="w-full px-4 py-2 bg-orange-500 text-white rounded-md hover:bg-orange-600 text-left">
+                            <i class="fas fa-download mr-2"></i>导出执行计划
+                        </button>
+                        <button onclick="validateMultiple()" class="w-full px-4 py-2 bg-teal-500 text-white rounded-md hover:bg-teal-600 text-left">
+                            <i class="fas fa-check-double mr-2"></i>批量验证表达式
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cron语法帮助 -->
+            <div class="bg-blue-50 rounded-lg p-6">
+                <h2 class="text-xl font-semibold mb-4 flex items-center">
+                    <i class="fas fa-question-circle mr-2"></i>Cron语法帮助
+                </h2>
+                
+                <div class="grid md:grid-cols-2 gap-6">
+                    <div>
+                        <h4 class="font-semibold mb-3">字段说明</h4>
+                        <div class="cron-help space-y-2 text-sm">
+                            <div>分钟：0-59，表示每小时的第几分钟执行</div>
+                            <div>小时：0-23，表示每天的第几小时执行</div>
+                            <div>日期：1-31，表示每月的第几日执行</div>
+                            <div>月份：1-12，表示每年的第几月执行</div>
+                            <div>星期：0-7，0和7都表示星期日</div>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h4 class="font-semibold mb-3">特殊字符</h4>
+                        <div class="cron-help space-y-2 text-sm">
+                            <div><code>*</code> - 匹配所有值</div>
+                            <div><code>,</code> - 分隔多个值 (例如: 1,3,5)</div>
+                            <div><code>-</code> - 指定范围 (例如: 1-5)</div>
+                            <div><code>/</code> - 指定步长 (例如: */2)</div>
+                            <div><code>?</code> - 用于日期和星期字段，表示不指定</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-6">
+                    <h4 class="font-semibold mb-3">示例说明</h4>
+                    <div class="grid md:grid-cols-2 gap-4 text-sm">
+                        <div class="space-y-2">
+                            <div><code class="bg-white px-2 py-1 rounded">0 0 * * *</code> - 每天午夜执行</div>
+                            <div><code class="bg-white px-2 py-1 rounded">*/5 * * * *</code> - 每5分钟执行一次</div>
+                            <div><code class="bg-white px-2 py-1 rounded">0 */2 * * *</code> - 每2小时执行一次</div>
+                        </div>
+                        <div class="space-y-2">
+                            <div><code class="bg-white px-2 py-1 rounded">0 9-17 * * 1-5</code> - 工作日9-17点每小时执行</div>
+                            <div><code class="bg-white px-2 py-1 rounded">30 2 * * 0</code> - 每周日凌晨2:30执行</div>
+                            <div><code class="bg-white px-2 py-1 rounded">0 0 1 */2 *</code> - 每2个月1号执行</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let cronHistory = [];
+        let countdownInterval = null;
+        let nextExecutionTime = null;
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            loadHistory();
+            setDefaultTestTimes();
+            updateCronExpression();
+        });
+
+        // 更新Cron表达式
+        function updateCronExpression() {
+            const minute = document.getElementById('minute').value || '*';
+            const hour = document.getElementById('hour').value || '*';
+            const day = document.getElementById('day').value || '*';
+            const month = document.getElementById('month').value || '*';
+            const weekday = document.getElementById('weekday').value || '*';
+            
+            const fullCron = `${minute} ${hour} ${day} ${month} ${weekday}`;
+            document.getElementById('fullCron').value = fullCron;
+            
+            validateAndDescribe(fullCron);
+            calculateNextRun(fullCron);
+            addToHistory(fullCron);
+        }
+
+        // 验证并描述Cron表达式
+        function validateAndDescribe(cronExpression) {
+            try {
+                const description = describeCron(cronExpression);
+                const isValid = validateCron(cronExpression);
+                
+                const descElement = document.getElementById('cronDescription');
+                const validationElement = document.getElementById('validationMessage');
+                
+                if (isValid) {
+                    descElement.innerHTML = `
+                        <div class="text-lg font-semibold text-green-800 mb-2">✓ 表达式有效</div>
+                        <div class="text-gray-700">${description}</div>
+                    `;
+                    validationElement.className = 'mt-2 text-sm text-green-600 hidden';
+                    
+                    // 更新输入框样式
+                    updateFieldStyles(true);
+                } else {
+                    descElement.innerHTML = `
+                        <div class="text-lg font-semibold text-red-800 mb-2">✗ 表达式无效</div>
+                        <div class="text-gray-700">请检查各字段的值是否在有效范围内</div>
+                    `;
+                    validationElement.textContent = '请输入有效的Cron表达式';
+                    validationElement.className = 'mt-2 text-sm text-red-600 block';
+                    
+                    // 更新输入框样式
+                    updateFieldStyles(false);
+                }
+            } catch (error) {
+                const descElement = document.getElementById('cronDescription');
+                descElement.innerHTML = `
+                    <div class="text-lg font-semibold text-red-800 mb-2">✗ 解析错误</div>
+                    <div class="text-gray-700">${error.message}</div>
+                `;
+                updateFieldStyles(false);
+            }
+        }
+
+        // 验证Cron表达式
+        function validateCron(cronExpression) {
+            const parts = cronExpression.trim().split(/\s+/);
+            if (parts.length !== 5) return false;
+            
+            const ranges = [
+                { min: 0, max: 59 }, // 分钟
+                { min: 0, max: 23 }, // 小时
+                { min: 1, max: 31 }, // 日
+                { min: 1, max: 12 }, // 月
+                { min: 0, max: 7 }   // 周
+            ];
+            
+            for (let i = 0; i < parts.length; i++) {
+                if (!validateCronField(parts[i], ranges[i])) {
+                    return false;
+                }
+            }
+            
+            return true;
+        }
+
+        // 验证单个Cron字段
+        function validateCronField(field, range) {
+            if (field === '*' || field === '?') return true;
+            
+            // 处理步长
+            if (field.includes('/')) {
+                const [base, step] = field.split('/');
+                if (step === '0' || isNaN(parseInt(step))) return false;
+                field = base;
+            }
+            
+            // 处理范围
+            if (field.includes('-')) {
+                const [start, end] = field.split('-');
+                const startNum = parseInt(start);
+                const endNum = parseInt(end);
+                return !isNaN(startNum) && !isNaN(endNum) && 
+                       startNum >= range.min && endNum <= range.max && 
+                       startNum <= endNum;
+            }
+            
+            // 处理列表
+            if (field.includes(',')) {
+                const values = field.split(',');
+                return values.every(val => {
+                    const num = parseInt(val.trim());
+                    return !isNaN(num) && num >= range.min && num <= range.max;
+                });
+            }
+            
+            // 处理单个数值
+            const num = parseInt(field);
+            return !isNaN(num) && num >= range.min && num <= range.max;
+        }
+
+        // 描述Cron表达式
+        function describeCron(cronExpression) {
+            const parts = cronExpression.trim().split(/\s+/);
+            if (parts.length !== 5) return '无效的Cron表达式';
+            
+            const [minute, hour, day, month, weekday] = parts;
+            const descriptions = [];
+            
+            // 频率描述
+            if (minute === '*' && hour === '*' && day === '*' && month === '*' && weekday === '*') {
+                return '每分钟执行一次';
+            }
+            
+            // 时间描述
+            let timeDesc = '';
+            if (minute !== '*' || hour !== '*') {
+                const minuteDesc = minute === '*' ? '每分钟' : 
+                    minute.includes('/') ? `每${minute.split('/')[1]}分钟` :
+                    `第${minute}分钟`;
+                const hourDesc = hour === '*' ? '每小时' : 
+                    hour.includes('/') ? `每${hour.split('/')[1]}小时` :
+                    hour.includes('-') ? `${hour.replace('-', '-')}点` :
+                    hour.includes(',') ? `${hour}点` :
+                    `${hour}点`;
+                    
+                if (minute === '*' && hour !== '*') {
+                    timeDesc = `在${hourDesc}的每分钟`;
+                } else if (minute !== '*' && hour === '*') {
+                    timeDesc = `每小时的${minuteDesc}`;
+                } else {
+                    timeDesc = `在${hourDesc}${minuteDesc}`;
+                }
+            }
+            
+            // 日期描述
+            let dateDesc = '';
+            if (day !== '*' && weekday !== '*') {
+                dateDesc = `每月${day}日且星期${weekday}`;
+            } else if (day !== '*') {
+                dateDesc = day.includes('/') ? `每${day.split('/')[1]}天` :
+                    day.includes('-') ? `${day.replace('-', '-')}日` :
+                    day.includes(',') ? `${day}日` :
+                    `每月${day}日`;
+            } else if (weekday !== '*') {
+                const weekNames = ['日', '一', '二', '三', '四', '五', '六', '日'];
+                dateDesc = weekday.includes('/') ? `每${weekday.split('/')[1]}天` :
+                    weekday.includes('-') ? `星期${weekday.replace('-', '-')}` :
+                    weekday.includes(',') ? weekday.split(',').map(w => `星期${weekNames[w]}`).join('、') :
+                    `每星期${weekNames[weekday]}`;
+            }
+            
+            // 月份描述
+            let monthDesc = '';
+            if (month !== '*') {
+                monthDesc = month.includes('/') ? `每${month.split('/')[1]}个月` :
+                    month.includes('-') ? `${month.replace('-', '-')}月` :
+                    month.includes(',') ? `${month}月` :
+                    `每年${month}月`;
+            }
+            
+            // 组合描述
+            let result = '';
+            if (monthDesc) result += monthDesc;
+            if (dateDesc) result += (result ? '的' : '') + dateDesc;
+            if (timeDesc) result += (result ? ' ' : '') + timeDesc;
+            
+            return result || '执行任务';
+        }
+
+        // 更新字段样式
+        function updateFieldStyles(isValid) {
+            const fields = ['minute', 'hour', 'day', 'month', 'weekday'];
+            fields.forEach(fieldId => {
+                const field = document.getElementById(fieldId);
+                field.classList.remove('validation-error', 'validation-success');
+                if (isValid) {
+                    field.classList.add('validation-success');
+                } else {
+                    field.classList.add('validation-error');
+                }
+            });
+        }
+
+        // 计算下次执行时间
+        function calculateNextRun(cronExpression) {
+            try {
+                if (!validateCron(cronExpression)) {
+                    document.getElementById('nextRunTime').textContent = '无效表达式';
+                    document.getElementById('upcomingRuns').innerHTML = '<div class="text-red-500 text-center py-8">请输入有效的Cron表达式</div>';
+                    return;
+                }
+
+                const nextRuns = getNextExecutions(cronExpression, new Date(), 10);
+                
+                if (nextRuns.length > 0) {
+                    nextExecutionTime = nextRuns[0];
+                    document.getElementById('nextRunTime').textContent = formatDateTime(nextRuns[0]);
+                    
+                    // 显示后续执行时间
+                    const upcomingHtml = nextRuns.slice(1).map((time, index) => `
+                        <div class="next-run-item p-3 bg-white rounded-md border border-gray-200">
+                            <div class="flex items-center justify-between">
+                                <div class="font-medium">${formatDateTime(time)}</div>
+                                <div class="text-sm text-gray-500">第${index + 2}次</div>
+                            </div>
+                            <div class="text-xs text-gray-400 mt-1">${getRelativeTime(time)}</div>
+                        </div>
+                    `).join('');
+                    
+                    document.getElementById('upcomingRuns').innerHTML = upcomingHtml;
+                } else {
+                    document.getElementById('nextRunTime').textContent = '无执行时间';
+                    document.getElementById('upcomingRuns').innerHTML = '<div class="text-gray-500 text-center py-8">无执行时间</div>';
+                }
+            } catch (error) {
+                document.getElementById('nextRunTime').textContent = '计算失败';
+                document.getElementById('upcomingRuns').innerHTML = '<div class="text-red-500 text-center py-8">计算失败</div>';
+            }
+        }
+
+        // 获取下次执行时间列表
+        function getNextExecutions(cronExpression, startTime, count = 10) {
+            const parts = cronExpression.trim().split(/\s+/);
+            if (parts.length !== 5) return [];
+            
+            const [minutePattern, hourPattern, dayPattern, monthPattern, weekdayPattern] = parts;
+            const executions = [];
+            let currentTime = new Date(startTime);
+            
+            // 向前推进到下一分钟
+            currentTime.setSeconds(0);
+            currentTime.setMilliseconds(0);
+            currentTime.setMinutes(currentTime.getMinutes() + 1);
+            
+            for (let i = 0; i < count && executions.length < count; i++) {
+                // 限制搜索范围，避免无限循环
+                if (i > 366 * 24 * 60) break;
+                
+                if (matchesCronPattern(currentTime, minutePattern, hourPattern, dayPattern, monthPattern, weekdayPattern)) {
+                    executions.push(new Date(currentTime));
+                }
+                
+                // 推进到下一分钟
+                currentTime.setMinutes(currentTime.getMinutes() + 1);
+            }
+            
+            return executions;
+        }
+
+        // 检查时间是否匹配Cron模式
+        function matchesCronPattern(date, minutePattern, hourPattern, dayPattern, monthPattern, weekdayPattern) {
+            const minute = date.getMinutes();
+            const hour = date.getHours();
+            const day = date.getDate();
+            const month = date.getMonth() + 1;
+            const weekday = date.getDay();
+            
+            return matchesPattern(minute, minutePattern, 0, 59) &&
+                   matchesPattern(hour, hourPattern, 0, 23) &&
+                   matchesPattern(day, dayPattern, 1, 31) &&
+                   matchesPattern(month, monthPattern, 1, 12) &&
+                   matchesPattern(weekday, weekdayPattern, 0, 7);
+        }
+
+        // 检查值是否匹配模式
+        function matchesPattern(value, pattern, min, max) {
+            if (pattern === '*' || pattern === '?') return true;
+            
+            // 处理步长
+            if (pattern.includes('/')) {
+                const [base, step] = pattern.split('/');
+                const stepNum = parseInt(step);
+                if (base === '*') {
+                    return (value - min) % stepNum === 0;
+                } else {
+                    const baseNum = parseInt(base);
+                    return value >= baseNum && (value - baseNum) % stepNum === 0;
+                }
+            }
+            
+            // 处理范围
+            if (pattern.includes('-')) {
+                const [start, end] = pattern.split('-').map(n => parseInt(n));
+                return value >= start && value <= end;
+            }
+            
+            // 处理列表
+            if (pattern.includes(',')) {
+                const values = pattern.split(',').map(n => parseInt(n.trim()));
+                return values.includes(value);
+            }
+            
+            // 处理单个值
+            const patternValue = parseInt(pattern);
+            
+            // 特殊处理星期7为星期0
+            if (max === 7 && patternValue === 7) {
+                return value === 0;
+            }
+            
+            return value === patternValue;
+        }
+
+        // 开始倒计时
+        function startCountdown() {
+            if (!nextExecutionTime) return;
+            
+            const button = document.getElementById('countdownBtn');
+            
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+                countdownInterval = null;
+                button.innerHTML = '<i class="fas fa-play mr-2"></i>开始倒计时';
+                button.className = 'px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 text-sm';
+                return;
+            }
+            
+            button.innerHTML = '<i class="fas fa-stop mr-2"></i>停止倒计时';
+            button.className = 'px-4 py-2 bg-red-500 text-white rounded-md hover:bg-red-600 text-sm';
+            
+            countdownInterval = setInterval(() => {
+                const now = new Date();
+                const diff = nextExecutionTime - now;
+                
+                if (diff <= 0) {
+                    clearInterval(countdownInterval);
+                    countdownInterval = null;
+                    document.getElementById('countdownTimer').textContent = '00:00:00';
+                    button.innerHTML = '<i class="fas fa-play mr-2"></i>开始倒计时';
+                    button.className = 'px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 text-sm';
+                    
+                    // 重新计算下次执行时间
+                    updateCronExpression();
+                    return;
+                }
+                
+                const hours = Math.floor(diff / (1000 * 60 * 60));
+                const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+                
+                document.getElementById('countdownTimer').textContent = 
+                    `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            }, 1000);
+        }
+
+        // 加载预设模板
+        function loadPreset(cronExpression) {
+            const parts = cronExpression.split(' ');
+            if (parts.length === 5) {
+                document.getElementById('minute').value = parts[0];
+                document.getElementById('hour').value = parts[1];
+                document.getElementById('day').value = parts[2];
+                document.getElementById('month').value = parts[3];
+                document.getElementById('weekday').value = parts[4];
+                updateCronExpression();
+            }
+        }
+
+        // 复制表达式
+        function copyExpression() {
+            const fullCron = document.getElementById('fullCron').value;
+            navigator.clipboard.writeText(fullCron).then(() => {
+                // 显示复制成功提示
+                const button = event.target;
+                const originalHTML = button.innerHTML;
+                button.innerHTML = '<i class="fas fa-check"></i>';
+                button.className = 'px-4 py-3 bg-green-500 text-white rounded-r-md';
+                
+                setTimeout(() => {
+                    button.innerHTML = originalHTML;
+                    button.className = 'px-4 py-3 bg-blue-500 text-white rounded-r-md hover:bg-blue-600';
+                }, 1000);
+            });
+        }
+
+        // 设置默认测试时间
+        function setDefaultTestTimes() {
+            const now = new Date();
+            const oneWeekLater = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+            
+            document.getElementById('testStartTime').value = formatDateTimeLocal(now);
+            document.getElementById('testEndTime').value = formatDateTimeLocal(oneWeekLater);
+        }
+
+        // 计算执行次数
+        function calculateRuns() {
+            const startTime = new Date(document.getElementById('testStartTime').value);
+            const endTime = new Date(document.getElementById('testEndTime').value);
+            const cronExpression = document.getElementById('fullCron').value;
+            
+            if (!validateCron(cronExpression)) {
+                alert('请输入有效的Cron表达式');
+                return;
+            }
+            
+            if (startTime >= endTime) {
+                alert('开始时间必须早于结束时间');
+                return;
+            }
+            
+            const executions = getExecutionsInRange(cronExpression, startTime, endTime);
+            
+            document.getElementById('executionCount').textContent = executions.length;
+            
+            const timesHtml = executions.slice(0, 20).map(time => `
+                <div class="text-gray-600">${formatDateTime(time)}</div>
+            `).join('');
+            
+            if (executions.length > 20) {
+                document.getElementById('executionTimes').innerHTML = timesHtml + 
+                    `<div class="text-gray-500 text-center mt-2">... 还有 ${executions.length - 20} 次执行</div>`;
+            } else {
+                document.getElementById('executionTimes').innerHTML = timesHtml || '<div class="text-gray-500">在指定时间范围内无执行</div>';
+            }
+            
+            document.getElementById('testResults').classList.remove('hidden');
+        }
+
+        // 获取时间范围内的执行次数
+        function getExecutionsInRange(cronExpression, startTime, endTime) {
+            const executions = [];
+            let currentTime = new Date(startTime);
+            currentTime.setSeconds(0);
+            currentTime.setMilliseconds(0);
+            
+            const parts = cronExpression.trim().split(/\s+/);
+            const [minutePattern, hourPattern, dayPattern, monthPattern, weekdayPattern] = parts;
+            
+            while (currentTime <= endTime) {
+                if (matchesCronPattern(currentTime, minutePattern, hourPattern, dayPattern, monthPattern, weekdayPattern)) {
+                    executions.push(new Date(currentTime));
+                }
+                
+                currentTime.setMinutes(currentTime.getMinutes() + 1);
+                
+                // 防止无限循环
+                if (executions.length > 1000) break;
+            }
+            
+            return executions;
+        }
+
+        // 添加到历史记录
+        function addToHistory(cronExpression) {
+            if (!cronExpression || cronExpression === '* * * * *') return;
+            
+            // 避免重复添加
+            const existingIndex = cronHistory.findIndex(item => item.expression === cronExpression);
+            if (existingIndex !== -1) {
+                cronHistory[existingIndex].lastUsed = Date.now();
+                cronHistory[existingIndex].useCount++;
+            } else {
+                cronHistory.unshift({
+                    expression: cronExpression,
+                    description: describeCron(cronExpression),
+                    lastUsed: Date.now(),
+                    useCount: 1
+                });
+            }
+            
+            // 保持最多20条记录
+            cronHistory = cronHistory.slice(0, 20);
+            saveHistory();
+            updateHistoryDisplay();
+        }
+
+        // 更新历史记录显示
+        function updateHistoryDisplay() {
+            const container = document.getElementById('cronHistory');
+            
+            if (cronHistory.length === 0) {
+                container.innerHTML = '<div class="text-gray-500 text-center py-8">暂无使用记录</div>';
+                return;
+            }
+            
+            const html = cronHistory.map(item => `
+                <div class="history-item bg-white p-3 rounded-md mb-2 cursor-pointer hover:bg-blue-50" 
+                     onclick="loadFromHistory('${item.expression}')">
+                    <div class="font-mono font-bold text-sm text-blue-600">${item.expression}</div>
+                    <div class="text-xs text-gray-600 mt-1">${item.description}</div>
+                    <div class="flex justify-between items-center mt-2 text-xs text-gray-500">
+                        <span>使用 ${item.useCount} 次</span>
+                        <span>${new Date(item.lastUsed).toLocaleString()}</span>
+                    </div>
+                </div>
+            `).join('');
+            
+            container.innerHTML = html;
+        }
+
+        // 从历史记录加载
+        function loadFromHistory(cronExpression) {
+            const parts = cronExpression.split(' ');
+            if (parts.length === 5) {
+                document.getElementById('minute').value = parts[0];
+                document.getElementById('hour').value = parts[1];
+                document.getElementById('day').value = parts[2];
+                document.getElementById('month').value = parts[3];
+                document.getElementById('weekday').value = parts[4];
+                updateCronExpression();
+            }
+        }
+
+        // 保存历史记录
+        function saveHistory() {
+            localStorage.setItem('cronHistory', JSON.stringify(cronHistory));
+        }
+
+        // 加载历史记录
+        function loadHistory() {
+            const saved = localStorage.getItem('cronHistory');
+            if (saved) {
+                try {
+                    cronHistory = JSON.parse(saved);
+                    updateHistoryDisplay();
+                } catch (error) {
+                    console.error('加载历史记录失败:', error);
+                }
+            }
+        }
+
+        // 清空历史记录
+        function clearHistory() {
+            cronHistory = [];
+            saveHistory();
+            updateHistoryDisplay();
+        }
+
+        // 生成随机Cron表达式
+        function generateRandomCron() {
+            const patterns = [
+                ['*', '0-59', '*/5', '*/10', '*/15', '*/30'],
+                ['*', '0-23', '*/2', '*/3', '*/4', '*/6'],
+                ['*', '1-31', '*/2', '*/3', '1,15', '1-7'],
+                ['*', '1-12', '*/2', '*/3', '1,6', '1-6'],
+                ['*', '0-7', '1-5', '0,6', '1', '0']
+            ];
+            
+            const fields = patterns.map(pattern => 
+                pattern[Math.floor(Math.random() * pattern.length)]
+            );
+            
+            document.getElementById('minute').value = fields[0];
+            document.getElementById('hour').value = fields[1];
+            document.getElementById('day').value = fields[2];
+            document.getElementById('month').value = fields[3];
+            document.getElementById('weekday').value = fields[4];
+            updateCronExpression();
+        }
+
+        // 从描述生成表达式
+        function convertFromDescription() {
+            const description = prompt('请输入任务执行描述：\n例如：每天早上8点执行、每5分钟执行一次、每周一下午2点执行');
+            if (!description) return;
+            
+            // 简单的描述转换逻辑
+            let cronExpression = '';
+            
+            if (description.includes('每分钟')) {
+                cronExpression = '* * * * *';
+            } else if (description.includes('每5分钟')) {
+                cronExpression = '*/5 * * * *';
+            } else if (description.includes('每小时')) {
+                cronExpression = '0 * * * *';
+            } else if (description.includes('每天')) {
+                if (description.includes('8点')) {
+                    cronExpression = '0 8 * * *';
+                } else if (description.includes('中午')) {
+                    cronExpression = '0 12 * * *';
+                } else if (description.includes('午夜')) {
+                    cronExpression = '0 0 * * *';
+                } else {
+                    cronExpression = '0 0 * * *';
+                }
+            } else if (description.includes('每周一')) {
+                if (description.includes('2点')) {
+                    cronExpression = '0 14 * * 1';
+                } else {
+                    cronExpression = '0 0 * * 1';
+                }
+            } else if (description.includes('每月')) {
+                cronExpression = '0 0 1 * *';
+            } else {
+                alert('无法识别该描述，请尝试使用更标准的描述');
+                return;
+            }
+            
+            const parts = cronExpression.split(' ');
+            document.getElementById('minute').value = parts[0];
+            document.getElementById('hour').value = parts[1];
+            document.getElementById('day').value = parts[2];
+            document.getElementById('month').value = parts[3];
+            document.getElementById('weekday').value = parts[4];
+            updateCronExpression();
+        }
+
+        // 导出执行计划
+        function exportSchedule() {
+            const cronExpression = document.getElementById('fullCron').value;
+            if (!validateCron(cronExpression)) {
+                alert('请输入有效的Cron表达式');
+                return;
+            }
+            
+            const nextRuns = getNextExecutions(cronExpression, new Date(), 50);
+            const scheduleData = {
+                cronExpression: cronExpression,
+                description: describeCron(cronExpression),
+                nextExecutions: nextRuns.map(date => ({
+                    datetime: date.toISOString(),
+                    formatted: formatDateTime(date),
+                    relative: getRelativeTime(date)
+                })),
+                generatedAt: new Date().toISOString()
+            };
+            
+            const blob = new Blob([JSON.stringify(scheduleData, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `cron-schedule-${Date.now()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // 批量验证表达式
+        function validateMultiple() {
+            const expressions = prompt('请输入多个Cron表达式（每行一个）：').split('\n').filter(e => e.trim());
+            if (!expressions.length) return;
+            
+            const results = expressions.map(expr => ({
+                expression: expr.trim(),
+                isValid: validateCron(expr.trim()),
+                description: describeCron(expr.trim())
+            }));
+            
+            const validCount = results.filter(r => r.isValid).length;
+            const resultsText = results.map(r => 
+                `${r.expression}: ${r.isValid ? '✓ 有效' : '✗ 无效'} - ${r.description}`
+            ).join('\n');
+            
+            alert(`验证结果 (${validCount}/${results.length} 有效)：\n\n${resultsText}`);
+        }
+
+        // 格式化时间函数
+        function formatDateTime(date) {
+            return date.toLocaleString('zh-CN', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+        }
+
+        function formatDateTimeLocal(date) {
+            const year = date.getFullYear();
+            const month = (date.getMonth() + 1).toString().padStart(2, '0');
+            const day = date.getDate().toString().padStart(2, '0');
+            const hours = date.getHours().toString().padStart(2, '0');
+            const minutes = date.getMinutes().toString().padStart(2, '0');
+            return `${year}-${month}-${day}T${hours}:${minutes}`;
+        }
+
+        function getRelativeTime(date) {
+            const now = new Date();
+            const diff = date - now;
+            const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+            
+            if (days > 0) return `${days}天后`;
+            if (hours > 0) return `${hours}小时后`;
+            if (minutes > 0) return `${minutes}分钟后`;
+            return '即将执行';
+        }
+    </script>
+</body>
+</html>

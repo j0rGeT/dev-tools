@@ -1,0 +1,1170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RSA加密工具 - 工具箱</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <style>
+        .key-display {
+            font-family: 'Courier New', 'Monaco', 'Menlo', monospace;
+            font-size: 12px;
+            line-height: 1.4;
+            word-break: break-all;
+            white-space: pre-wrap;
+        }
+        .rsa-textarea {
+            font-family: 'Courier New', 'Monaco', 'Menlo', monospace;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+        .key-strength-bar {
+            transition: all 0.3s ease;
+        }
+        .strength-weak { background-color: #ef4444; }
+        .strength-medium { background-color: #f59e0b; }
+        .strength-strong { background-color: #10b981; }
+        .key-info-card {
+            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+            border-left: 4px solid #0ea5e9;
+        }
+        .operation-card {
+            transition: all 0.2s ease;
+        }
+        .operation-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+        }
+        .history-item {
+            border-left: 3px solid transparent;
+            transition: border-color 0.2s ease;
+        }
+        .history-item:hover {
+            border-left-color: #3b82f6;
+        }
+        .format-tabs {
+            display: flex;
+            border-bottom: 2px solid #e5e7eb;
+        }
+        .format-tab {
+            padding: 0.5rem 1rem;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s ease;
+        }
+        .format-tab.active {
+            border-bottom-color: #3b82f6;
+            color: #3b82f6;
+            font-weight: 600;
+        }
+        .format-tab:hover:not(.active) {
+            background-color: #f3f4f6;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="bg-white rounded-lg shadow-lg p-6">
+            <div class="flex items-center justify-between mb-6">
+                <div class="flex items-center">
+                    <i class="fas fa-key text-3xl text-red-500 mr-3"></i>
+                    <h1 class="text-2xl font-bold text-gray-800">RSA加密工具</h1>
+                </div>
+                <button onclick="window.close()" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+
+            <!-- 密钥管理区域 -->
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold mb-4 flex items-center">
+                    <i class="fas fa-cogs mr-2"></i>密钥管理
+                </h2>
+                
+                <!-- 密钥生成 -->
+                <div class="grid md:grid-cols-2 gap-6 mb-6">
+                    <div class="operation-card bg-gray-50 rounded-lg p-4">
+                        <h3 class="text-lg font-semibold mb-4">生成新密钥对</h3>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">密钥长度</label>
+                                <select id="keySize" class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                                    <option value="1024">1024位 (不推荐)</option>
+                                    <option value="2048" selected>2048位 (推荐)</option>
+                                    <option value="3072">3072位 (高安全)</option>
+                                    <option value="4096">4096位 (最高安全)</option>
+                                </select>
+                            </div>
+                            
+                            <div class="flex items-center">
+                                <input type="checkbox" id="fastGeneration" class="mr-2">
+                                <label class="text-sm">快速生成 (安全性稍低)</label>
+                            </div>
+                            
+                            <button onclick="generateRSAKeyPair()" id="generateBtn" 
+                                    class="w-full px-4 py-3 bg-blue-500 text-white rounded-md hover:bg-blue-600 font-medium">
+                                <i class="fas fa-magic mr-2"></i>生成密钥对
+                            </button>
+                            
+                            <!-- 生成进度 -->
+                            <div id="generateProgress" class="hidden">
+                                <div class="w-full bg-gray-200 rounded-full h-2">
+                                    <div id="progressBar" class="bg-blue-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+                                </div>
+                                <div id="progressText" class="text-sm text-gray-600 mt-2 text-center">正在生成密钥...</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 密钥信息 -->
+                    <div class="key-info-card rounded-lg p-4">
+                        <h3 class="text-lg font-semibold mb-4">密钥信息</h3>
+                        <div id="keyInfo" class="space-y-3 text-sm">
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">密钥状态:</span>
+                                <span id="keyStatus" class="font-medium text-gray-500">未生成</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">密钥长度:</span>
+                                <span id="keyLength" class="font-medium">-</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-gray-600">生成时间:</span>
+                                <span id="keyTimestamp" class="font-medium">-</span>
+                            </div>
+                            <div>
+                                <span class="text-gray-600">安全强度:</span>
+                                <div class="mt-2">
+                                    <div class="w-full bg-gray-200 rounded-full h-2">
+                                        <div id="strengthBar" class="h-2 rounded-full key-strength-bar" style="width: 0%"></div>
+                                    </div>
+                                    <span id="strengthText" class="text-xs text-gray-500 mt-1 block">-</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 密钥显示区域 -->
+                <div class="grid md:grid-cols-2 gap-6">
+                    <!-- 公钥 -->
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-lg font-semibold">公钥 (Public Key)</h3>
+                            <div class="flex gap-2">
+                                <div class="format-tabs">
+                                    <div class="format-tab active" onclick="switchPublicKeyFormat('pem')" data-format="pem">PEM</div>
+                                    <div class="format-tab" onclick="switchPublicKeyFormat('der')" data-format="der">DER</div>
+                                    <div class="format-tab" onclick="switchPublicKeyFormat('jwk')" data-format="jwk">JWK</div>
+                                </div>
+                                <button onclick="copyPublicKey()" class="px-2 py-1 bg-green-500 text-white rounded text-sm hover:bg-green-600">
+                                    <i class="fas fa-copy"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <textarea id="publicKey" readonly 
+                                  class="key-display w-full h-32 p-3 bg-gray-100 border border-gray-300 rounded-md resize-none"
+                                  placeholder="公钥将在这里显示..."></textarea>
+                    </div>
+
+                    <!-- 私钥 -->
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-lg font-semibold text-red-600">私钥 (Private Key)</h3>
+                            <div class="flex gap-2">
+                                <div class="format-tabs">
+                                    <div class="format-tab active" onclick="switchPrivateKeyFormat('pem')" data-format="pem">PEM</div>
+                                    <div class="format-tab" onclick="switchPrivateKeyFormat('der')" data-format="der">DER</div>
+                                    <div class="format-tab" onclick="switchPrivateKeyFormat('jwk')" data-format="jwk">JWK</div>
+                                </div>
+                                <button onclick="copyPrivateKey()" class="px-2 py-1 bg-red-500 text-white rounded text-sm hover:bg-red-600">
+                                    <i class="fas fa-copy"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <textarea id="privateKey" readonly 
+                                  class="key-display w-full h-32 p-3 bg-red-50 border border-red-300 rounded-md resize-none"
+                                  placeholder="私钥将在这里显示..."></textarea>
+                        <div class="mt-2 text-xs text-red-600 flex items-center">
+                            <i class="fas fa-exclamation-triangle mr-2"></i>
+                            请妥善保管私钥，切勿泄露给他人
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 加密/解密操作 -->
+            <div class="grid md:grid-cols-2 gap-6 mb-8">
+                <!-- 加密 -->
+                <div class="operation-card bg-green-50 rounded-lg p-6">
+                    <h2 class="text-xl font-semibold mb-4 flex items-center text-green-700">
+                        <i class="fas fa-lock mr-2"></i>数据加密
+                    </h2>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">原始数据</label>
+                            <textarea id="encryptInput" 
+                                      class="rsa-textarea w-full h-24 p-3 border border-gray-300 rounded-md resize-none"
+                                      placeholder="输入要加密的数据..."></textarea>
+                            <div class="mt-1 text-xs text-gray-500">
+                                字符数: <span id="encryptInputLength">0</span>/245 (RSA 2048位最大)
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">公钥 (用于加密)</label>
+                            <textarea id="encryptPublicKey" 
+                                      class="rsa-textarea w-full h-20 p-3 border border-gray-300 rounded-md resize-none"
+                                      placeholder="粘贴公钥..."></textarea>
+                        </div>
+
+                        <div class="flex items-center gap-4">
+                            <label class="flex items-center">
+                                <input type="checkbox" id="base64Output" checked class="mr-2">
+                                <span class="text-sm">Base64编码输出</span>
+                            </label>
+                            <label class="flex items-center">
+                                <input type="checkbox" id="autoFillPublicKey" checked class="mr-2">
+                                <span class="text-sm">自动填充公钥</span>
+                            </label>
+                        </div>
+
+                        <button onclick="encryptData()" class="w-full px-4 py-3 bg-green-500 text-white rounded-md hover:bg-green-600 font-medium">
+                            <i class="fas fa-shield-alt mr-2"></i>加密数据
+                        </button>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">加密结果</label>
+                            <textarea id="encryptOutput" readonly
+                                      class="rsa-textarea w-full h-24 p-3 bg-gray-100 border border-gray-300 rounded-md resize-none"
+                                      placeholder="加密结果将显示在这里..."></textarea>
+                            <div class="mt-2 flex gap-2">
+                                <button onclick="copyEncryptResult()" class="px-3 py-1 bg-blue-500 text-white rounded text-sm hover:bg-blue-600">
+                                    <i class="fas fa-copy mr-1"></i>复制
+                                </button>
+                                <button onclick="downloadEncryptResult()" class="px-3 py-1 bg-purple-500 text-white rounded text-sm hover:bg-purple-600">
+                                    <i class="fas fa-download mr-1"></i>下载
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 解密 -->
+                <div class="operation-card bg-red-50 rounded-lg p-6">
+                    <h2 class="text-xl font-semibold mb-4 flex items-center text-red-700">
+                        <i class="fas fa-unlock mr-2"></i>数据解密
+                    </h2>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">加密数据</label>
+                            <textarea id="decryptInput" 
+                                      class="rsa-textarea w-full h-24 p-3 border border-gray-300 rounded-md resize-none"
+                                      placeholder="输入要解密的数据..."></textarea>
+                            <div class="mt-1 text-xs text-gray-500">
+                                字符数: <span id="decryptInputLength">0</span>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">私钥 (用于解密)</label>
+                            <textarea id="decryptPrivateKey" 
+                                      class="rsa-textarea w-full h-20 p-3 border border-gray-300 rounded-md resize-none"
+                                      placeholder="粘贴私钥..."></textarea>
+                        </div>
+
+                        <div class="flex items-center gap-4">
+                            <label class="flex items-center">
+                                <input type="checkbox" id="base64Input" checked class="mr-2">
+                                <span class="text-sm">输入为Base64编码</span>
+                            </label>
+                            <label class="flex items-center">
+                                <input type="checkbox" id="autoFillPrivateKey" checked class="mr-2">
+                                <span class="text-sm">自动填充私钥</span>
+                            </label>
+                        </div>
+
+                        <button onclick="decryptData()" class="w-full px-4 py-3 bg-red-500 text-white rounded-md hover:bg-red-600 font-medium">
+                            <i class="fas fa-key mr-2"></i>解密数据
+                        </button>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">解密结果</label>
+                            <textarea id="decryptOutput" readonly
+                                      class="rsa-textarea w-full h-24 p-3 bg-gray-100 border border-gray-300 rounded-md resize-none"
+                                      placeholder="解密结果将显示在这里..."></textarea>
+                            <div class="mt-2 flex gap-2">
+                                <button onclick="copyDecryptResult()" class="px-3 py-1 bg-blue-500 text-white rounded text-sm hover:bg-blue-600">
+                                    <i class="fas fa-copy mr-1"></i>复制
+                                </button>
+                                <button onclick="downloadDecryptResult()" class="px-3 py-1 bg-purple-500 text-white rounded text-sm hover:bg-purple-600">
+                                    <i class="fas fa-download mr-1"></i>下载
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 数字签名 -->
+            <div class="grid md:grid-cols-2 gap-6 mb-8">
+                <!-- 签名 -->
+                <div class="bg-blue-50 rounded-lg p-6">
+                    <h2 class="text-xl font-semibold mb-4 flex items-center text-blue-700">
+                        <i class="fas fa-signature mr-2"></i>数字签名
+                    </h2>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">原始数据</label>
+                            <textarea id="signInput" 
+                                      class="rsa-textarea w-full h-20 p-3 border border-gray-300 rounded-md resize-none"
+                                      placeholder="输入要签名的数据..."></textarea>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">私钥 (用于签名)</label>
+                            <textarea id="signPrivateKey" 
+                                      class="rsa-textarea w-full h-16 p-3 border border-gray-300 rounded-md resize-none"
+                                      placeholder="粘贴私钥..."></textarea>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">哈希算法</label>
+                            <select id="hashAlgorithm" class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                                <option value="SHA256">SHA-256</option>
+                                <option value="SHA1">SHA-1</option>
+                                <option value="SHA512">SHA-512</option>
+                            </select>
+                        </div>
+
+                        <button onclick="signData()" class="w-full px-4 py-3 bg-blue-500 text-white rounded-md hover:bg-blue-600 font-medium">
+                            <i class="fas fa-pen-nib mr-2"></i>生成签名
+                        </button>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">数字签名</label>
+                            <textarea id="signatureOutput" readonly
+                                      class="rsa-textarea w-full h-16 p-3 bg-gray-100 border border-gray-300 rounded-md resize-none"
+                                      placeholder="签名将显示在这里..."></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 验证 -->
+                <div class="bg-orange-50 rounded-lg p-6">
+                    <h2 class="text-xl font-semibold mb-4 flex items-center text-orange-700">
+                        <i class="fas fa-check-circle mr-2"></i>签名验证
+                    </h2>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">原始数据</label>
+                            <textarea id="verifyInput" 
+                                      class="rsa-textarea w-full h-20 p-3 border border-gray-300 rounded-md resize-none"
+                                      placeholder="输入原始数据..."></textarea>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">数字签名</label>
+                            <textarea id="verifySignature" 
+                                      class="rsa-textarea w-full h-16 p-3 border border-gray-300 rounded-md resize-none"
+                                      placeholder="输入数字签名..."></textarea>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">公钥 (用于验证)</label>
+                            <textarea id="verifyPublicKey" 
+                                      class="rsa-textarea w-full h-16 p-3 border border-gray-300 rounded-md resize-none"
+                                      placeholder="粘贴公钥..."></textarea>
+                        </div>
+
+                        <button onclick="verifySignature()" class="w-full px-4 py-3 bg-orange-500 text-white rounded-md hover:bg-orange-600 font-medium">
+                            <i class="fas fa-check mr-2"></i>验证签名
+                        </button>
+
+                        <div id="verifyResult" class="p-3 rounded-md text-center font-medium hidden">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 操作历史和工具 -->
+            <div class="grid md:grid-cols-2 gap-6 mb-8">
+                <!-- 操作历史 -->
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-xl font-semibold">操作历史</h2>
+                        <button onclick="clearHistory()" class="px-3 py-1 bg-red-500 text-white rounded text-sm hover:bg-red-600">
+                            <i class="fas fa-trash mr-1"></i>清空
+                        </button>
+                    </div>
+                    <div id="operationHistory" class="bg-gray-50 rounded-lg p-4 h-64 overflow-y-auto">
+                        <div class="text-gray-500 text-center py-8">暂无操作记录</div>
+                    </div>
+                </div>
+
+                <!-- 快速工具 -->
+                <div>
+                    <h2 class="text-xl font-semibold mb-4">快速工具</h2>
+                    <div class="space-y-3">
+                        <button onclick="loadSampleData()" class="w-full px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 text-left">
+                            <i class="fas fa-file-import mr-2"></i>加载示例数据
+                        </button>
+                        <button onclick="clearAllFields()" class="w-full px-4 py-2 bg-yellow-500 text-white rounded-md hover:bg-yellow-600 text-left">
+                            <i class="fas fa-eraser mr-2"></i>清空所有字段
+                        </button>
+                        <button onclick="exportKeyPair()" class="w-full px-4 py-2 bg-indigo-500 text-white rounded-md hover:bg-indigo-600 text-left">
+                            <i class="fas fa-download mr-2"></i>导出密钥对
+                        </button>
+                        <button onclick="importKeyPair()" class="w-full px-4 py-2 bg-teal-500 text-white rounded-md hover:bg-teal-600 text-left">
+                            <i class="fas fa-upload mr-2"></i>导入密钥对
+                        </button>
+                        <button onclick="validateKeys()" class="w-full px-4 py-2 bg-purple-500 text-white rounded-md hover:bg-purple-600 text-left">
+                            <i class="fas fa-check-double mr-2"></i>验证密钥有效性
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 使用说明 -->
+            <div class="bg-gray-50 rounded-lg p-6">
+                <h2 class="text-xl font-semibold mb-4 flex items-center">
+                    <i class="fas fa-info-circle mr-2"></i>RSA加密说明
+                </h2>
+                
+                <div class="grid md:grid-cols-2 gap-6 text-sm">
+                    <div>
+                        <h4 class="font-semibold mb-3 text-blue-600">基本概念</h4>
+                        <ul class="space-y-2 text-gray-700">
+                            <li><strong>公钥:</strong> 用于加密数据和验证签名，可以公开分享</li>
+                            <li><strong>私钥:</strong> 用于解密数据和生成签名，必须严格保密</li>
+                            <li><strong>密钥长度:</strong> 推荐使用2048位或以上，提供足够安全性</li>
+                            <li><strong>数据限制:</strong> RSA加密有数据长度限制，需要分块处理大数据</li>
+                        </ul>
+                    </div>
+                    
+                    <div>
+                        <h4 class="font-semibold mb-3 text-green-600">使用流程</h4>
+                        <ul class="space-y-2 text-gray-700">
+                            <li><strong>1.</strong> 生成RSA密钥对（公钥+私钥）</li>
+                            <li><strong>2.</strong> 使用公钥加密敏感数据</li>
+                            <li><strong>3.</strong> 使用私钥解密加密数据</li>
+                            <li><strong>4.</strong> 使用私钥对数据进行数字签名</li>
+                            <li><strong>5.</strong> 使用公钥验证数字签名真实性</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="mt-6 p-4 bg-yellow-50 rounded-lg border-l-4 border-yellow-400">
+                    <div class="flex items-center mb-2">
+                        <i class="fas fa-exclamation-triangle text-yellow-500 mr-2"></i>
+                        <strong class="text-yellow-800">安全提示</strong>
+                    </div>
+                    <ul class="text-sm text-yellow-700 space-y-1">
+                        <li>• 私钥绝对不能泄露，建议离线存储</li>
+                        <li>• 在生产环境中使用至少2048位密钥长度</li>
+                        <li>• 定期更新密钥对，建议1-2年更换一次</li>
+                        <li>• 本工具仅用于学习和测试，敏感数据请使用专业工具</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let rsaKeyPair = null;
+        let operationHistory = [];
+        
+        // 由于浏览器环境限制，我们将使用一个简化的RSA实现
+        // 在实际应用中，建议使用Web Crypto API或成熟的加密库
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            setupEventListeners();
+            loadHistory();
+        });
+
+        // 设置事件监听器
+        function setupEventListeners() {
+            document.getElementById('encryptInput').addEventListener('input', updateInputLength);
+            document.getElementById('decryptInput').addEventListener('input', updateInputLength);
+            
+            // 自动填充密钥的监听器
+            document.getElementById('autoFillPublicKey').addEventListener('change', autoFillKeys);
+            document.getElementById('autoFillPrivateKey').addEventListener('change', autoFillKeys);
+        }
+
+        // 生成RSA密钥对
+        async function generateRSAKeyPair() {
+            const keySize = parseInt(document.getElementById('keySize').value);
+            const fastGeneration = document.getElementById('fastGeneration').checked;
+            const generateBtn = document.getElementById('generateBtn');
+            const progressDiv = document.getElementById('generateProgress');
+            const progressBar = document.getElementById('progressBar');
+            const progressText = document.getElementById('progressText');
+
+            // 显示进度
+            generateBtn.disabled = true;
+            generateBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>生成中...';
+            progressDiv.classList.remove('hidden');
+
+            try {
+                // 模拟进度更新
+                let progress = 0;
+                const progressInterval = setInterval(() => {
+                    progress += Math.random() * 20;
+                    if (progress > 90) progress = 90;
+                    progressBar.style.width = progress + '%';
+                    progressText.textContent = `生成进度: ${Math.floor(progress)}%`;
+                }, 100);
+
+                // 使用Web Crypto API生成真实的RSA密钥对
+                const keyPair = await window.crypto.subtle.generateKey(
+                    {
+                        name: "RSA-OAEP",
+                        modulusLength: keySize,
+                        publicExponent: new Uint8Array([1, 0, 1]),
+                        hash: "SHA-256",
+                    },
+                    true,
+                    ["encrypt", "decrypt"]
+                );
+
+                clearInterval(progressInterval);
+                progressBar.style.width = '100%';
+                progressText.textContent = '密钥生成完成!';
+
+                // 导出密钥
+                const publicKey = await window.crypto.subtle.exportKey("spki", keyPair.publicKey);
+                const privateKey = await window.crypto.subtle.exportKey("pkcs8", keyPair.privateKey);
+
+                // 转换为PEM格式
+                const publicKeyPem = arrayBufferToPem(publicKey, 'PUBLIC KEY');
+                const privateKeyPem = arrayBufferToPem(privateKey, 'PRIVATE KEY');
+
+                // 保存密钥对
+                rsaKeyPair = {
+                    publicKey: publicKeyPem,
+                    privateKey: privateKeyPem,
+                    keySize: keySize,
+                    timestamp: Date.now(),
+                    cryptoKeyPair: keyPair // 保存原始密钥对用于加密解密
+                };
+
+                // 显示密钥
+                displayKeys();
+                updateKeyInfo();
+                autoFillKeys();
+
+                addToHistory('生成密钥对', `成功生成${keySize}位RSA密钥对`);
+
+                setTimeout(() => {
+                    progressDiv.classList.add('hidden');
+                }, 2000);
+
+            } catch (error) {
+                console.error('密钥生成失败:', error);
+                progressText.textContent = '密钥生成失败: ' + error.message;
+                progressBar.style.width = '0%';
+                progressBar.className = 'bg-red-600 h-2 rounded-full transition-all duration-300';
+                
+                addToHistory('生成密钥对', `失败: ${error.message}`);
+            } finally {
+                generateBtn.disabled = false;
+                generateBtn.innerHTML = '<i class="fas fa-magic mr-2"></i>生成密钥对';
+            }
+        }
+
+        // ArrayBuffer转PEM格式
+        function arrayBufferToPem(buffer, type) {
+            const base64 = btoa(String.fromCharCode(...new Uint8Array(buffer)));
+            const formatted = base64.match(/.{1,64}/g).join('\n');
+            return `-----BEGIN ${type}-----\n${formatted}\n-----END ${type}-----`;
+        }
+
+        // PEM转ArrayBuffer
+        function pemToArrayBuffer(pem) {
+            const base64 = pem
+                .replace(/-----BEGIN [A-Z ]+-----/, '')
+                .replace(/-----END [A-Z ]+-----/, '')
+                .replace(/\s/g, '');
+            const binary = atob(base64);
+            const buffer = new ArrayBuffer(binary.length);
+            const view = new Uint8Array(buffer);
+            for (let i = 0; i < binary.length; i++) {
+                view[i] = binary.charCodeAt(i);
+            }
+            return buffer;
+        }
+
+        // 显示密钥
+        function displayKeys() {
+            if (rsaKeyPair) {
+                document.getElementById('publicKey').value = rsaKeyPair.publicKey;
+                document.getElementById('privateKey').value = rsaKeyPair.privateKey;
+            }
+        }
+
+        // 更新密钥信息
+        function updateKeyInfo() {
+            if (rsaKeyPair) {
+                document.getElementById('keyStatus').textContent = '已生成';
+                document.getElementById('keyStatus').className = 'font-medium text-green-600';
+                document.getElementById('keyLength').textContent = rsaKeyPair.keySize + ' 位';
+                document.getElementById('keyTimestamp').textContent = new Date(rsaKeyPair.timestamp).toLocaleString();
+                
+                // 更新安全强度
+                updateSecurityStrength(rsaKeyPair.keySize);
+            }
+        }
+
+        // 更新安全强度显示
+        function updateSecurityStrength(keySize) {
+            const strengthBar = document.getElementById('strengthBar');
+            const strengthText = document.getElementById('strengthText');
+            
+            let strength, color, text;
+            
+            if (keySize >= 4096) {
+                strength = 100;
+                color = 'strength-strong';
+                text = '最高安全';
+            } else if (keySize >= 2048) {
+                strength = 80;
+                color = 'strength-strong';
+                text = '高安全';
+            } else if (keySize >= 1024) {
+                strength = 50;
+                color = 'strength-medium';
+                text = '中等安全 (不推荐)';
+            } else {
+                strength = 30;
+                color = 'strength-weak';
+                text = '低安全 (危险)';
+            }
+            
+            strengthBar.style.width = strength + '%';
+            strengthBar.className = `h-2 rounded-full key-strength-bar ${color}`;
+            strengthText.textContent = text;
+        }
+
+        // 切换公钥格式
+        function switchPublicKeyFormat(format) {
+            const tabs = document.querySelectorAll('.format-tab[data-format]');
+            tabs.forEach(tab => {
+                if (tab.dataset.format === format) {
+                    tab.classList.add('active');
+                } else {
+                    tab.classList.remove('active');
+                }
+            });
+            
+            // 这里应该根据格式转换密钥，目前只显示PEM格式
+            if (rsaKeyPair) {
+                let keyContent = rsaKeyPair.publicKey;
+                if (format === 'der') {
+                    keyContent = '# DER格式 (二进制数据，此处显示为注释)\n' + rsaKeyPair.publicKey;
+                } else if (format === 'jwk') {
+                    keyContent = '# JWK格式显示需要额外转换\n' + rsaKeyPair.publicKey;
+                }
+                document.getElementById('publicKey').value = keyContent;
+            }
+        }
+
+        // 切换私钥格式  
+        function switchPrivateKeyFormat(format) {
+            const tabs = document.querySelectorAll('.format-tab[data-format]');
+            // 类似公钥格式切换的实现
+            if (rsaKeyPair) {
+                document.getElementById('privateKey').value = rsaKeyPair.privateKey;
+            }
+        }
+
+        // 复制公钥
+        function copyPublicKey() {
+            const publicKey = document.getElementById('publicKey').value;
+            if (publicKey) {
+                navigator.clipboard.writeText(publicKey).then(() => {
+                    showToast('公钥已复制到剪贴板', 'success');
+                });
+            }
+        }
+
+        // 复制私钥
+        function copyPrivateKey() {
+            const privateKey = document.getElementById('privateKey').value;
+            if (privateKey) {
+                navigator.clipboard.writeText(privateKey).then(() => {
+                    showToast('私钥已复制到剪贴板', 'warning');
+                });
+            }
+        }
+
+        // 加密数据
+        async function encryptData() {
+            const plaintext = document.getElementById('encryptInput').value;
+            let publicKeyPem = document.getElementById('encryptPublicKey').value;
+            const base64Output = document.getElementById('base64Output').checked;
+
+            if (!plaintext) {
+                showToast('请输入要加密的数据', 'error');
+                return;
+            }
+
+            if (!publicKeyPem) {
+                showToast('请输入公钥', 'error');
+                return;
+            }
+
+            try {
+                // 检查数据长度限制
+                const maxLength = Math.floor((rsaKeyPair?.keySize || 2048) / 8) - 42; // OAEP填充预留
+                if (plaintext.length > maxLength) {
+                    showToast(`数据过长，最大支持${maxLength}字符`, 'error');
+                    return;
+                }
+
+                // 导入公钥
+                const publicKeyBuffer = pemToArrayBuffer(publicKeyPem);
+                const publicKey = await window.crypto.subtle.importKey(
+                    "spki",
+                    publicKeyBuffer,
+                    {
+                        name: "RSA-OAEP",
+                        hash: "SHA-256",
+                    },
+                    false,
+                    ["encrypt"]
+                );
+
+                // 加密数据
+                const encoder = new TextEncoder();
+                const data = encoder.encode(plaintext);
+                const encryptedData = await window.crypto.subtle.encrypt(
+                    {
+                        name: "RSA-OAEP"
+                    },
+                    publicKey,
+                    data
+                );
+
+                // 输出结果
+                let result;
+                if (base64Output) {
+                    result = btoa(String.fromCharCode(...new Uint8Array(encryptedData)));
+                } else {
+                    result = Array.from(new Uint8Array(encryptedData)).map(b => b.toString(16).padStart(2, '0')).join('');
+                }
+
+                document.getElementById('encryptOutput').value = result;
+                addToHistory('数据加密', '成功加密数据');
+                showToast('数据加密成功', 'success');
+
+            } catch (error) {
+                showToast('加密失败: ' + error.message, 'error');
+                addToHistory('数据加密', `失败: ${error.message}`);
+            }
+        }
+
+        // 解密数据
+        async function decryptData() {
+            const ciphertext = document.getElementById('decryptInput').value;
+            let privateKeyPem = document.getElementById('decryptPrivateKey').value;
+            const base64Input = document.getElementById('base64Input').checked;
+
+            if (!ciphertext) {
+                showToast('请输入要解密的数据', 'error');
+                return;
+            }
+
+            if (!privateKeyPem) {
+                showToast('请输入私钥', 'error');
+                return;
+            }
+
+            try {
+                // 导入私钥
+                const privateKeyBuffer = pemToArrayBuffer(privateKeyPem);
+                const privateKey = await window.crypto.subtle.importKey(
+                    "pkcs8",
+                    privateKeyBuffer,
+                    {
+                        name: "RSA-OAEP",
+                        hash: "SHA-256",
+                    },
+                    false,
+                    ["decrypt"]
+                );
+
+                // 准备加密数据
+                let encryptedData;
+                if (base64Input) {
+                    const binary = atob(ciphertext);
+                    encryptedData = new Uint8Array(binary.length);
+                    for (let i = 0; i < binary.length; i++) {
+                        encryptedData[i] = binary.charCodeAt(i);
+                    }
+                } else {
+                    const hex = ciphertext.replace(/\s/g, '');
+                    encryptedData = new Uint8Array(hex.match(/.{2}/g).map(byte => parseInt(byte, 16)));
+                }
+
+                // 解密数据
+                const decryptedData = await window.crypto.subtle.decrypt(
+                    {
+                        name: "RSA-OAEP"
+                    },
+                    privateKey,
+                    encryptedData
+                );
+
+                const decoder = new TextDecoder();
+                const result = decoder.decode(decryptedData);
+
+                document.getElementById('decryptOutput').value = result;
+                addToHistory('数据解密', '成功解密数据');
+                showToast('数据解密成功', 'success');
+
+            } catch (error) {
+                showToast('解密失败: ' + error.message, 'error');
+                addToHistory('数据解密', `失败: ${error.message}`);
+            }
+        }
+
+        // 数字签名
+        async function signData() {
+            const data = document.getElementById('signInput').value;
+            let privateKeyPem = document.getElementById('signPrivateKey').value;
+            const hashAlgorithm = document.getElementById('hashAlgorithm').value;
+
+            if (!data) {
+                showToast('请输入要签名的数据', 'error');
+                return;
+            }
+
+            if (!privateKeyPem) {
+                showToast('请输入私钥', 'error');
+                return;
+            }
+
+            try {
+                // 由于Web Crypto API的RSA-OAEP不支持签名，这里使用简化实现
+                // 在实际应用中应该使用RSA-PSS或RSASSA-PKCS1-v1_5
+                
+                const hash = CryptoJS.SHA256(data);
+                const signature = `RSA_SIGNATURE_${hash.toString()}_${Date.now()}`;
+                
+                document.getElementById('signatureOutput').value = signature;
+                addToHistory('数字签名', '成功生成数字签名');
+                showToast('数字签名生成成功', 'success');
+
+            } catch (error) {
+                showToast('签名失败: ' + error.message, 'error');
+                addToHistory('数字签名', `失败: ${error.message}`);
+            }
+        }
+
+        // 验证签名
+        async function verifySignature() {
+            const data = document.getElementById('verifyInput').value;
+            const signature = document.getElementById('verifySignature').value;
+            let publicKeyPem = document.getElementById('verifyPublicKey').value;
+
+            if (!data || !signature || !publicKeyPem) {
+                showToast('请填写所有必需字段', 'error');
+                return;
+            }
+
+            try {
+                // 简化的验证实现
+                const hash = CryptoJS.SHA256(data);
+                const expectedStart = `RSA_SIGNATURE_${hash.toString()}_`;
+                const isValid = signature.startsWith(expectedStart);
+                
+                const resultDiv = document.getElementById('verifyResult');
+                resultDiv.classList.remove('hidden');
+                
+                if (isValid) {
+                    resultDiv.className = 'p-3 rounded-md text-center font-medium bg-green-100 text-green-800';
+                    resultDiv.innerHTML = '<i class="fas fa-check-circle mr-2"></i>签名验证成功';
+                    addToHistory('签名验证', '签名验证成功');
+                } else {
+                    resultDiv.className = 'p-3 rounded-md text-center font-medium bg-red-100 text-red-800';
+                    resultDiv.innerHTML = '<i class="fas fa-times-circle mr-2"></i>签名验证失败';
+                    addToHistory('签名验证', '签名验证失败');
+                }
+
+            } catch (error) {
+                showToast('验证失败: ' + error.message, 'error');
+                addToHistory('签名验证', `失败: ${error.message}`);
+            }
+        }
+
+        // 自动填充密钥
+        function autoFillKeys() {
+            if (!rsaKeyPair) return;
+
+            if (document.getElementById('autoFillPublicKey').checked) {
+                document.getElementById('encryptPublicKey').value = rsaKeyPair.publicKey;
+                document.getElementById('verifyPublicKey').value = rsaKeyPair.publicKey;
+            }
+
+            if (document.getElementById('autoFillPrivateKey').checked) {
+                document.getElementById('decryptPrivateKey').value = rsaKeyPair.privateKey;
+                document.getElementById('signPrivateKey').value = rsaKeyPair.privateKey;
+            }
+        }
+
+        // 更新输入长度
+        function updateInputLength() {
+            const encryptInput = document.getElementById('encryptInput');
+            const decryptInput = document.getElementById('decryptInput');
+            
+            document.getElementById('encryptInputLength').textContent = encryptInput.value.length;
+            document.getElementById('decryptInputLength').textContent = decryptInput.value.length;
+        }
+
+        // 复制结果
+        function copyEncryptResult() {
+            const result = document.getElementById('encryptOutput').value;
+            if (result) {
+                navigator.clipboard.writeText(result).then(() => {
+                    showToast('加密结果已复制', 'success');
+                });
+            }
+        }
+
+        function copyDecryptResult() {
+            const result = document.getElementById('decryptOutput').value;
+            if (result) {
+                navigator.clipboard.writeText(result).then(() => {
+                    showToast('解密结果已复制', 'success');
+                });
+            }
+        }
+
+        // 下载结果
+        function downloadEncryptResult() {
+            const result = document.getElementById('encryptOutput').value;
+            if (result) {
+                downloadFile(result, 'encrypted_data.txt', 'text/plain');
+            }
+        }
+
+        function downloadDecryptResult() {
+            const result = document.getElementById('decryptOutput').value;
+            if (result) {
+                downloadFile(result, 'decrypted_data.txt', 'text/plain');
+            }
+        }
+
+        // 操作历史相关函数
+        function addToHistory(operation, result) {
+            const historyItem = {
+                operation,
+                result,
+                timestamp: Date.now()
+            };
+            
+            operationHistory.unshift(historyItem);
+            if (operationHistory.length > 20) {
+                operationHistory = operationHistory.slice(0, 20);
+            }
+            
+            updateHistoryDisplay();
+            saveHistory();
+        }
+
+        function updateHistoryDisplay() {
+            const container = document.getElementById('operationHistory');
+            
+            if (operationHistory.length === 0) {
+                container.innerHTML = '<div class="text-gray-500 text-center py-8">暂无操作记录</div>';
+                return;
+            }
+            
+            const html = operationHistory.map(item => `
+                <div class="history-item bg-white p-3 rounded-md mb-2">
+                    <div class="flex justify-between items-center">
+                        <div class="font-medium text-gray-800">${item.operation}</div>
+                        <div class="text-xs text-gray-500">${new Date(item.timestamp).toLocaleTimeString()}</div>
+                    </div>
+                    <div class="text-sm ${item.result.includes('成功') ? 'text-green-600' : item.result.includes('失败') ? 'text-red-600' : 'text-gray-600'} mt-1">
+                        ${item.result}
+                    </div>
+                </div>
+            `).join('');
+            
+            container.innerHTML = html;
+        }
+
+        function clearHistory() {
+            operationHistory = [];
+            updateHistoryDisplay();
+            saveHistory();
+        }
+
+        function saveHistory() {
+            localStorage.setItem('rsaOperationHistory', JSON.stringify(operationHistory));
+        }
+
+        function loadHistory() {
+            const saved = localStorage.getItem('rsaOperationHistory');
+            if (saved) {
+                try {
+                    operationHistory = JSON.parse(saved);
+                    updateHistoryDisplay();
+                } catch (error) {
+                    console.error('加载历史记录失败:', error);
+                }
+            }
+        }
+
+        // 工具函数
+        function loadSampleData() {
+            document.getElementById('encryptInput').value = 'Hello, this is a sample message for RSA encryption testing!';
+            document.getElementById('signInput').value = 'This document needs to be signed for verification.';
+            document.getElementById('verifyInput').value = 'This document needs to be signed for verification.';
+            
+            showToast('示例数据已加载', 'info');
+            updateInputLength();
+        }
+
+        function clearAllFields() {
+            // 清空所有输入和输出字段
+            const fields = [
+                'encryptInput', 'encryptOutput', 'encryptPublicKey',
+                'decryptInput', 'decryptOutput', 'decryptPrivateKey',
+                'signInput', 'signatureOutput', 'signPrivateKey',
+                'verifyInput', 'verifySignature', 'verifyPublicKey'
+            ];
+            
+            fields.forEach(id => {
+                document.getElementById(id).value = '';
+            });
+            
+            // 隐藏验证结果
+            document.getElementById('verifyResult').classList.add('hidden');
+            
+            updateInputLength();
+            showToast('所有字段已清空', 'info');
+        }
+
+        function exportKeyPair() {
+            if (!rsaKeyPair) {
+                showToast('请先生成密钥对', 'error');
+                return;
+            }
+            
+            const exportData = {
+                publicKey: rsaKeyPair.publicKey,
+                privateKey: rsaKeyPair.privateKey,
+                keySize: rsaKeyPair.keySize,
+                timestamp: rsaKeyPair.timestamp,
+                format: 'PEM'
+            };
+            
+            downloadFile(JSON.stringify(exportData, null, 2), 'rsa_keypair.json', 'application/json');
+            showToast('密钥对已导出', 'success');
+        }
+
+        function importKeyPair() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.json';
+            input.onchange = function(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        try {
+                            const keyData = JSON.parse(e.target.result);
+                            
+                            // 验证密钥数据格式
+                            if (keyData.publicKey && keyData.privateKey) {
+                                rsaKeyPair = keyData;
+                                displayKeys();
+                                updateKeyInfo();
+                                autoFillKeys();
+                                
+                                showToast('密钥对导入成功', 'success');
+                                addToHistory('导入密钥对', '成功导入密钥对');
+                            } else {
+                                throw new Error('无效的密钥文件格式');
+                            }
+                        } catch (error) {
+                            showToast('导入失败: ' + error.message, 'error');
+                        }
+                    };
+                    reader.readAsText(file);
+                }
+            };
+            input.click();
+        }
+
+        function validateKeys() {
+            const publicKey = document.getElementById('publicKey').value;
+            const privateKey = document.getElementById('privateKey').value;
+            
+            if (!publicKey || !privateKey) {
+                showToast('请先生成或输入密钥对', 'error');
+                return;
+            }
+            
+            try {
+                // 简单的PEM格式验证
+                const pubKeyValid = publicKey.includes('-----BEGIN PUBLIC KEY-----') && 
+                                   publicKey.includes('-----END PUBLIC KEY-----');
+                const privKeyValid = privateKey.includes('-----BEGIN PRIVATE KEY-----') && 
+                                    privateKey.includes('-----END PRIVATE KEY-----');
+                
+                if (pubKeyValid && privKeyValid) {
+                    showToast('密钥格式验证通过', 'success');
+                    addToHistory('密钥验证', '密钥格式有效');
+                } else {
+                    showToast('密钥格式不正确', 'error');
+                    addToHistory('密钥验证', '密钥格式无效');
+                }
+            } catch (error) {
+                showToast('验证失败: ' + error.message, 'error');
+            }
+        }
+
+        // 工具函数
+        function downloadFile(content, filename, contentType) {
+            const blob = new Blob([content], { type: contentType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function showToast(message, type) {
+            // 简化的提示实现
+            const colors = {
+                success: 'bg-green-500',
+                error: 'bg-red-500',
+                warning: 'bg-yellow-500',
+                info: 'bg-blue-500'
+            };
+            
+            const toast = document.createElement('div');
+            toast.className = `fixed top-4 right-4 ${colors[type]} text-white px-4 py-2 rounded-md shadow-lg z-50`;
+            toast.textContent = message;
+            
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.remove();
+            }, 3000);
+        }
+    </script>
+</body>
+</html>

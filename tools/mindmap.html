@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>XMind脑图工具</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .mindmap-container {
+            position: relative;
+            overflow: auto;
+            background: #f8fafc;
+            border: 2px dashed #cbd5e0;
+            border-radius: 0.5rem;
+        }
+        .node {
+            position: absolute;
+            background: white;
+            border: 2px solid #3b82f6;
+            border-radius: 0.5rem;
+            padding: 0.5rem 1rem;
+            min-width: 120px;
+            min-height: 40px;
+            cursor: move;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            transition: all 0.2s ease;
+            user-select: none;
+        }
+        .node:hover {
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+            transform: translateY(-1px);
+        }
+        .node.selected {
+            border-color: #ef4444;
+            box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1);
+        }
+        .node-content {
+            font-size: 14px;
+            font-weight: 500;
+            color: #1f2937;
+            text-align: center;
+        }
+        .connection {
+            position: absolute;
+            background: #64748b;
+            transform-origin: 0 0;
+            z-index: 1;
+            pointer-events: none;
+            border-radius: 1px;
+            transition: all 0.2s ease;
+        }
+        .connection:hover {
+            background: #ef4444;
+            height: 3px;
+        }
+        .toolbar {
+            background: white;
+            border-radius: 0.5rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .color-picker {
+            width: 30px;
+            height: 30px;
+            border: 2px solid #e5e7eb;
+            border-radius: 0.25rem;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="flex items-center mb-8">
+            <button onclick="window.close()" class="mr-4 text-gray-600 hover:text-gray-800">
+                <i class="fas fa-arrow-left text-xl"></i>
+            </button>
+            <h1 class="text-3xl font-bold text-gray-800">XMind脑图工具</h1>
+        </div>
+
+        <!-- 工具栏 -->
+        <div class="toolbar p-4 mb-6 flex flex-wrap gap-4 items-center">
+            <div class="flex items-center space-x-2">
+                <button onclick="addNode()" class="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600">
+                    <i class="fas fa-plus mr-2"></i>添加节点
+                </button>
+                <button onclick="deleteSelectedNode()" class="px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600">
+                    <i class="fas fa-trash mr-2"></i>删除节点
+                </button>
+                <button onclick="editSelectedNode()" class="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600">
+                    <i class="fas fa-edit mr-2"></i>编辑节点
+                </button>
+                <button onclick="startConnectMode()" class="px-4 py-2 bg-yellow-500 text-white rounded hover:bg-yellow-600">
+                    <i class="fas fa-link mr-2"></i>连接节点
+                </button>
+            </div>
+            
+            <div class="flex items-center space-x-2">
+                <span class="text-sm text-gray-600">节点颜色:</span>
+                <input type="color" id="nodeColor" value="#3b82f6" class="color-picker" onchange="updateNodeColor(this.value)">
+            </div>
+            
+            <div class="flex items-center space-x-2">
+                <span class="text-sm text-gray-600">文字颜色:</span>
+                <input type="color" id="textColor" value="#1f2937" class="color-picker" onchange="updateTextColor(this.value)">
+            </div>
+            
+            <div class="flex items-center space-x-2">
+                <span class="text-sm text-gray-600">连线颜色:</span>
+                <input type="color" id="lineColor" value="#64748b" class="color-picker" onchange="updateLineColor(this.value)">
+            </div>
+            
+            <div class="flex items-center space-x-2">
+                <button onclick="exportJSON()" class="px-4 py-2 bg-purple-500 text-white rounded hover:bg-purple-600">
+                    <i class="fas fa-download mr-2"></i>导出JSON
+                </button>
+                <button onclick="importJSON()" class="px-4 py-2 bg-indigo-500 text-white rounded hover:bg-indigo-600">
+                    <i class="fas fa-upload mr-2"></i>导入JSON
+                </button>
+            </div>
+            
+            <div class="flex items-center space-x-2">
+                <button onclick="clearAll()" class="px-4 py-2 bg-gray-500 text-white rounded hover:bg-gray-600">
+                    <i class="fas fa-broom mr-2"></i>清空
+                </button>
+            </div>
+        </div>
+
+        <!-- 脑图容器 -->
+        <div id="mindmap" class="mindmap-container w-full h-96 mb-6">
+            <!-- 节点将通过JavaScript动态添加 -->
+        </div>
+
+        <!-- 状态栏 -->
+        <div class="flex justify-between items-center text-sm text-gray-600">
+            <div>
+                <span id="nodeCount">节点数量: 0</span>
+            </div>
+            <div>
+                <span>提示: 拖动节点移动位置 | 点击节点选择 | 右键菜单更多操作</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let nodes = [];
+        let connections = [];
+        let selectedNode = null;
+        let nodeIdCounter = 1;
+        let connectMode = false;
+        let connectSourceNode = null;
+        
+        // 初始化脑图
+        function initMindmap() {
+            const mindmap = document.getElementById('mindmap');
+            
+            // 添加中心节点
+            addNode(300, 200, '中心主题', true);
+            
+            // 添加事件监听
+            mindmap.addEventListener('contextmenu', handleRightClick);
+            
+            // 定期重绘连接线
+            setInterval(drawConnections, 100);
+            updateNodeCount();
+        }
+        
+        // 添加新节点
+        function addNode(x = null, y = null, text = '新节点', isRoot = false) {
+            const mindmap = document.getElementById('mindmap');
+            const nodeId = 'node-' + nodeIdCounter++;
+            
+            if (x === null || y === null) {
+                const rect = mindmap.getBoundingClientRect();
+                x = rect.width / 2 - 60;
+                y = rect.height / 2 - 20;
+            }
+            
+            const node = document.createElement('div');
+            node.id = nodeId;
+            node.className = 'node';
+            node.style.left = x + 'px';
+            node.style.top = y + 'px';
+            node.innerHTML = `
+                <div class="node-content">${text}</div>
+            `;
+            
+            node.addEventListener('click', (e) => {
+                if (connectMode) {
+                    handleNodeClickForConnection(node);
+                } else {
+                    selectNode(node);
+                }
+            });
+            makeDraggable(node);
+            
+            mindmap.appendChild(node);
+            
+            nodes.push({
+                id: nodeId,
+                x: x,
+                y: y,
+                text: text,
+                isRoot: isRoot,
+                backgroundColor: '#3b82f6',
+                textColor: '#1f2937'
+            });
+            
+            updateNodeCount();
+            return node;
+        }
+        
+        // 使节点可拖动
+        function makeDraggable(element) {
+            let offsetX = 0, offsetY = 0;
+            
+            element.onmousedown = function(e) {
+                e.preventDefault();
+                
+                // 计算鼠标相对于节点左上角的偏移量
+                offsetX = e.clientX - element.getBoundingClientRect().left;
+                offsetY = e.clientY - element.getBoundingClientRect().top;
+                
+                document.addEventListener('mousemove', dragMove);
+                document.addEventListener('mouseup', dragEnd);
+            };
+            
+            function dragMove(e) {
+                e.preventDefault();
+                
+                // 计算新的位置
+                const mindmap = document.getElementById('mindmap');
+                const mindmapRect = mindmap.getBoundingClientRect();
+                
+                const newX = e.clientX - mindmapRect.left - offsetX;
+                const newY = e.clientY - mindmapRect.top - offsetY;
+                
+                // 设置新位置
+                element.style.left = newX + 'px';
+                element.style.top = newY + 'px';
+                
+                // 更新节点数据
+                const nodeIndex = nodes.findIndex(n => n.id === element.id);
+                if (nodeIndex !== -1) {
+                    nodes[nodeIndex].x = newX;
+                    nodes[nodeIndex].y = newY;
+                }
+                
+                // 实时重绘连接线
+                drawConnections();
+            }
+            
+            function dragEnd() {
+                document.removeEventListener('mousemove', dragMove);
+                document.removeEventListener('mouseup', dragEnd);
+            }
+        }
+        
+        // 选择节点
+        function selectNode(node) {
+            // 移除之前的选择
+            if (selectedNode) {
+                selectedNode.classList.remove('selected');
+            }
+            
+            // 设置新选择
+            selectedNode = node;
+            node.classList.add('selected');
+        }
+        
+        // 删除选中的节点
+        function deleteSelectedNode() {
+            if (!selectedNode) {
+                alert('请先选择一个节点');
+                return;
+            }
+            
+            if (confirm('确定要删除这个节点吗？')) {
+                const nodeIndex = nodes.findIndex(n => n.id === selectedNode.id);
+                if (nodeIndex !== -1) {
+                    nodes.splice(nodeIndex, 1);
+                }
+                selectedNode.remove();
+                selectedNode = null;
+                updateNodeCount();
+            }
+        }
+        
+        // 编辑选中的节点
+        function editSelectedNode() {
+            if (!selectedNode) {
+                alert('请先选择一个节点');
+                return;
+            }
+            
+            const newText = prompt('请输入节点内容:', selectedNode.querySelector('.node-content').textContent);
+            if (newText !== null && newText.trim() !== '') {
+                selectedNode.querySelector('.node-content').textContent = newText;
+                
+                const nodeIndex = nodes.findIndex(n => n.id === selectedNode.id);
+                if (nodeIndex !== -1) {
+                    nodes[nodeIndex].text = newText;
+                }
+            }
+        }
+        
+        // 更新节点颜色
+        function updateNodeColor(color) {
+            if (selectedNode) {
+                selectedNode.style.borderColor = color;
+                selectedNode.style.backgroundColor = color + '20'; // 添加透明度
+                
+                const nodeIndex = nodes.findIndex(n => n.id === selectedNode.id);
+                if (nodeIndex !== -1) {
+                    nodes[nodeIndex].backgroundColor = color;
+                }
+            }
+        }
+        
+        // 更新文字颜色
+        function updateTextColor(color) {
+            if (selectedNode) {
+                selectedNode.querySelector('.node-content').style.color = color;
+                
+                const nodeIndex = nodes.findIndex(n => n.id === selectedNode.id);
+                if (nodeIndex !== -1) {
+                    nodes[nodeIndex].textColor = color;
+                }
+            }
+        }
+        
+        // 导出为JSON
+        function exportJSON() {
+            const data = {
+                version: '1.0',
+                created: new Date().toISOString(),
+                nodes: nodes
+            };
+            
+            const jsonString = JSON.stringify(data, null, 2);
+            const blob = new Blob([jsonString], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'mindmap.json';
+            a.click();
+            
+            URL.revokeObjectURL(url);
+        }
+        
+        // 导入JSON
+        function importJSON() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.json';
+            
+            input.onchange = function(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        try {
+                            const data = JSON.parse(e.target.result);
+                            if (data.nodes) {
+                                clearAll();
+                                data.nodes.forEach(node => {
+                                    addNode(node.x, node.y, node.text, node.isRoot);
+                                });
+                            }
+                        } catch (error) {
+                            alert('导入失败: ' + error.message);
+                        }
+                    };
+                    reader.readAsText(file);
+                }
+            };
+            
+            input.click();
+        }
+        
+        // 清空所有节点
+        function clearAll() {
+            if (confirm('确定要清空所有节点和连接吗？')) {
+                const mindmap = document.getElementById('mindmap');
+                mindmap.innerHTML = '';
+                nodes = [];
+                connections = [];
+                selectedNode = null;
+                connectMode = false;
+                connectSourceNode = null;
+                nodeIdCounter = 1;
+                updateNodeCount();
+            }
+        }
+        
+        // 开始连接模式
+        function startConnectMode() {
+            connectMode = !connectMode;
+            const connectBtn = document.querySelector('button[onclick="startConnectMode()"]');
+            
+            if (connectMode) {
+                connectBtn.classList.add('bg-yellow-600');
+                connectBtn.classList.remove('bg-yellow-500');
+                alert('连接模式已启动，请先点击源节点，再点击目标节点');
+            } else {
+                connectBtn.classList.remove('bg-yellow-600');
+                connectBtn.classList.add('bg-yellow-500');
+                connectSourceNode = null;
+            }
+        }
+        
+        // 处理节点点击（连接模式）
+        function handleNodeClickForConnection(node) {
+            if (!connectMode) return;
+            
+            if (!connectSourceNode) {
+                connectSourceNode = node;
+                node.style.boxShadow = '0 0 0 3px #f59e0b';
+                alert('已选择源节点，请点击目标节点');
+            } else {
+                if (connectSourceNode.id === node.id) {
+                    alert('不能连接节点到自身');
+                    return;
+                }
+                
+                // 创建连接
+                createConnection(connectSourceNode, node);
+                
+                // 重置连接模式
+                connectSourceNode.style.boxShadow = '';
+                connectSourceNode = null;
+                connectMode = false;
+                
+                const connectBtn = document.querySelector('button[onclick="startConnectMode()"]');
+                connectBtn.classList.remove('bg-yellow-600');
+                connectBtn.classList.add('bg-yellow-500');
+            }
+        }
+        
+        // 创建连接
+        function createConnection(sourceNode, targetNode) {
+            const connectionId = `conn-${sourceNode.id}-${targetNode.id}`;
+            
+            // 检查是否已存在连接
+            if (connections.some(conn => conn.id === connectionId)) {
+                alert('这两个节点已经连接');
+                return;
+            }
+            
+            connections.push({
+                id: connectionId,
+                sourceId: sourceNode.id,
+                targetId: targetNode.id,
+                color: document.getElementById('lineColor').value
+            });
+            
+            drawConnections();
+        }
+        
+        // 绘制所有连接线 - 连接节点边框
+        function drawConnections() {
+            // 清除旧的连接线
+            document.querySelectorAll('.connection').forEach(el => el.remove());
+            
+            const mindmap = document.getElementById('mindmap');
+            
+            connections.forEach(conn => {
+                const sourceNode = document.getElementById(conn.sourceId);
+                const targetNode = document.getElementById(conn.targetId);
+                
+                if (sourceNode && targetNode) {
+                    const sourceX = sourceNode.offsetLeft;
+                    const sourceY = sourceNode.offsetTop;
+                    const sourceWidth = sourceNode.offsetWidth;
+                    const sourceHeight = sourceNode.offsetHeight;
+                    
+                    const targetX = targetNode.offsetLeft;
+                    const targetY = targetNode.offsetTop;
+                    const targetWidth = targetNode.offsetWidth;
+                    const targetHeight = targetNode.offsetHeight;
+                    
+                    // 计算最近的边框连接点
+                    const sourcePoint = getNearestBorderPoint(sourceX, sourceY, sourceWidth, sourceHeight, targetX + targetWidth/2, targetY + targetHeight/2);
+                    const targetPoint = getNearestBorderPoint(targetX, targetY, targetWidth, targetHeight, sourceX + sourceWidth/2, sourceY + sourceHeight/2);
+                    
+                    // 计算连接线长度和角度
+                    const dx = targetPoint.x - sourcePoint.x;
+                    const dy = targetPoint.y - sourcePoint.y;
+                    const length = Math.sqrt(dx * dx + dy * dy);
+                    const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+                    
+                    // 创建连接线元素
+                    const connection = document.createElement('div');
+                    connection.className = 'connection';
+                    connection.style.width = length + 'px';
+                    connection.style.height = '2px';
+                    connection.style.left = sourcePoint.x + 'px';
+                    connection.style.top = sourcePoint.y + 'px';
+                    connection.style.transform = `rotate(${angle}deg)`;
+                    connection.style.backgroundColor = conn.color;
+                    connection.style.position = 'absolute';
+                    connection.style.zIndex = '1';
+                    connection.style.pointerEvents = 'none';
+                    
+                    mindmap.appendChild(connection);
+                }
+            });
+        }
+        
+        // 获取节点上距离目标点最近的边框点
+        function getNearestBorderPoint(nodeX, nodeY, nodeWidth, nodeHeight, targetX, targetY) {
+            // 计算节点中心
+            const centerX = nodeX + nodeWidth / 2;
+            const centerY = nodeY + nodeHeight / 2;
+            
+            // 计算从中心到目标点的方向向量
+            const dx = targetX - centerX;
+            const dy = targetY - centerY;
+            
+            // 计算方向向量的长度
+            const length = Math.sqrt(dx * dx + dy * dy);
+            
+            if (length === 0) {
+                // 如果目标点就是中心点，返回右侧边框中点
+                return { x: nodeX + nodeWidth, y: centerY };
+            }
+            
+            // 归一化方向向量
+            const normDx = dx / length;
+            const normDy = dy / length;
+            
+            // 计算与边框的交点
+            // 计算与左右边框的交点
+            const tx1 = normDx !== 0 ? ((normDx > 0 ? nodeX + nodeWidth : nodeX) - centerX) / normDx : Infinity;
+            // 计算与上下边框的交点
+            const ty1 = normDy !== 0 ? ((normDy > 0 ? nodeY + nodeHeight : nodeY) - centerY) / normDy : Infinity;
+            
+            // 取较小的t值（先接触到的边框）
+            const t = Math.min(tx1, ty1);
+            
+            // 计算交点坐标
+            return {
+                x: centerX + normDx * t,
+                y: centerY + normDy * t
+            };
+        }
+        
+        // 更新连线颜色
+        function updateLineColor(color) {
+            connections.forEach(conn => {
+                conn.color = color;
+            });
+            drawConnections();
+        }
+        
+        // 处理右键点击
+        function handleRightClick(e) {
+            e.preventDefault();
+            // 可以在这里添加上下文菜单
+        }
+        
+        // 更新节点计数
+        function updateNodeCount() {
+            document.getElementById('nodeCount').textContent = `节点数量: ${nodes.length}`;
+        }
+        
+        // 测试连接功能
+        function testConnection() {
+            // 添加两个测试节点并连接它们
+            const node1 = addNode(200, 150, '节点1');
+            const node2 = addNode(400, 250, '节点2');
+            
+            // 使用正式的连接创建方法
+            createConnection(node1, node2);
+        }
+        
+        // 初始化
+        window.onload = function() {
+            initMindmap();
+            // 添加测试按钮用于调试
+            const testBtn = document.createElement('button');
+            testBtn.textContent = '测试连接';
+            testBtn.className = 'px-4 py-2 bg-gray-500 text-white rounded hover:bg-gray-600 ml-4';
+            testBtn.onclick = testConnection;
+            document.querySelector('.toolbar').appendChild(testBtn);
+        };
+    </script>
+</body>
+</html>

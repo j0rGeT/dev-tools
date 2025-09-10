@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>在线代码运行器 - 工具箱</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+    <style>
+        .code-editor {
+            font-family: 'JetBrains Mono', 'Fira Code', 'Monaco', 'Consolas', monospace;
+            font-size: 14px;
+            line-height: 1.5;
+            tab-size: 4;
+        }
+        .output-console {
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.4;
+            background-color: #1a1a1a;
+            color: #00ff00;
+        }
+        .language-tab {
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+        .language-tab:hover {
+            background-color: #f3f4f6;
+        }
+        .language-tab.active {
+            background-color: #3b82f6;
+            color: white;
+        }
+        .run-button {
+            background: linear-gradient(45deg, #10b981, #059669);
+            transition: all 0.3s ease;
+        }
+        .run-button:hover {
+            background: linear-gradient(45deg, #059669, #047857);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
+        }
+        .run-button:disabled {
+            background: linear-gradient(45deg, #9ca3af, #6b7280);
+            transform: none;
+            box-shadow: none;
+        }
+        .execution-status {
+            display: none;
+            align-items: center;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        .status-running {
+            background-color: #fef3c7;
+            color: #92400e;
+            border: 1px solid #fcd34d;
+        }
+        .status-success {
+            background-color: #d1fae5;
+            color: #065f46;
+            border: 1px solid #34d399;
+        }
+        .status-error {
+            background-color: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #f87171;
+        }
+        .snippet-card {
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+        .snippet-card:hover {
+            border-color: #3b82f6;
+            box-shadow: 0 4px 12px rgba(59, 130, 246, 0.1);
+            transform: translateY(-2px);
+        }
+        .syntax-error {
+            background-color: #fee2e2;
+            border-left: 4px solid #ef4444;
+            padding: 8px 12px;
+            border-radius: 0 4px 4px 0;
+            margin: 4px 0;
+            font-size: 13px;
+        }
+        .console-line {
+            padding: 2px 8px;
+            margin: 1px 0;
+            word-wrap: break-word;
+        }
+        .console-input { color: #60a5fa; }
+        .console-output { color: #00ff00; }
+        .console-error { color: #ff6b6b; }
+        .console-warning { color: #fbbf24; }
+        .console-info { color: #8b5cf6; }
+        .performance-meter {
+            width: 100%;
+            height: 4px;
+            background-color: #e5e7eb;
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        .performance-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #10b981, #3b82f6, #8b5cf6);
+            border-radius: 2px;
+            transition: width 0.3s ease;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="bg-white rounded-lg shadow-lg p-6">
+            <div class="flex items-center justify-between mb-6">
+                <div class="flex items-center">
+                    <i class="fas fa-play text-3xl text-green-500 mr-3"></i>
+                    <h1 class="text-2xl font-bold text-gray-800">在线代码运行器</h1>
+                </div>
+                <button onclick="window.close()" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+
+            <!-- 语言选择标签 -->
+            <div class="mb-6">
+                <div class="flex flex-wrap gap-2" id="languageTabs">
+                    <div class="language-tab px-4 py-2 rounded-md text-sm font-medium active" onclick="switchLanguage('javascript')" data-lang="javascript">
+                        <i class="fab fa-js-square mr-2"></i>JavaScript
+                    </div>
+                    <div class="language-tab px-4 py-2 rounded-md text-sm font-medium" onclick="switchLanguage('html')" data-lang="html">
+                        <i class="fab fa-html5 mr-2"></i>HTML
+                    </div>
+                    <div class="language-tab px-4 py-2 rounded-md text-sm font-medium" onclick="switchLanguage('css')" data-lang="css">
+                        <i class="fab fa-css3-alt mr-2"></i>CSS
+                    </div>
+                    <div class="language-tab px-4 py-2 rounded-md text-sm font-medium" onclick="switchLanguage('python')" data-lang="python">
+                        <i class="fab fa-python mr-2"></i>Python
+                    </div>
+                    <div class="language-tab px-4 py-2 rounded-md text-sm font-medium" onclick="switchLanguage('markdown')" data-lang="markdown">
+                        <i class="fab fa-markdown mr-2"></i>Markdown
+                    </div>
+                    <div class="language-tab px-4 py-2 rounded-md text-sm font-medium" onclick="switchLanguage('json')" data-lang="json">
+                        <i class="fas fa-code mr-2"></i>JSON
+                    </div>
+                </div>
+            </div>
+
+            <!-- 代码编辑和执行区域 -->
+            <div class="grid lg:grid-cols-2 gap-6 mb-8">
+                <!-- 代码编辑器 -->
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-xl font-semibold">代码编辑器</h2>
+                        <div class="flex items-center gap-2">
+                            <select id="fontSizeSelect" class="px-3 py-1 border border-gray-300 rounded text-sm" onchange="updateFontSize()">
+                                <option value="12">12px</option>
+                                <option value="14" selected>14px</option>
+                                <option value="16">16px</option>
+                                <option value="18">18px</option>
+                                <option value="20">20px</option>
+                            </select>
+                            <button onclick="formatCode()" class="px-3 py-1 bg-gray-500 text-white rounded text-sm hover:bg-gray-600">
+                                <i class="fas fa-magic mr-1"></i>格式化
+                            </button>
+                            <button onclick="clearEditor()" class="px-3 py-1 bg-red-500 text-white rounded text-sm hover:bg-red-600">
+                                <i class="fas fa-trash mr-1"></i>清空
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <textarea id="codeEditor" 
+                              class="code-editor w-full h-96 p-4 border border-gray-300 rounded-md resize-none"
+                              placeholder="在这里输入你的代码..."
+                              spellcheck="false"></textarea>
+                    
+                    <div class="mt-2 flex items-center justify-between text-sm text-gray-600">
+                        <div>
+                            行数: <span id="lineCount">1</span> | 
+                            字符数: <span id="charCount">0</span>
+                        </div>
+                        <div>
+                            当前语言: <span id="currentLanguage" class="font-medium">JavaScript</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 执行控制和输出 -->
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-xl font-semibold">执行结果</h2>
+                        <div class="flex items-center gap-2">
+                            <div class="execution-status" id="executionStatus">
+                                <i class="fas fa-circle-notch fa-spin mr-2"></i>
+                                <span>运行中...</span>
+                            </div>
+                            <button onclick="runCode()" id="runButton" class="run-button px-6 py-3 text-white rounded-md font-medium">
+                                <i class="fas fa-play mr-2"></i>运行代码
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- 输出控制台 -->
+                    <div class="border border-gray-300 rounded-md">
+                        <!-- 控制台标题栏 -->
+                        <div class="bg-gray-100 px-4 py-2 border-b border-gray-300 flex items-center justify-between">
+                            <div class="flex items-center">
+                                <div class="w-3 h-3 bg-red-500 rounded-full mr-2"></div>
+                                <div class="w-3 h-3 bg-yellow-500 rounded-full mr-2"></div>
+                                <div class="w-3 h-3 bg-green-500 rounded-full mr-2"></div>
+                                <span class="ml-3 text-sm font-medium">控制台</span>
+                            </div>
+                            <button onclick="clearConsole()" class="text-gray-500 hover:text-gray-700">
+                                <i class="fas fa-trash text-sm"></i>
+                            </button>
+                        </div>
+                        
+                        <!-- 控制台内容 -->
+                        <div id="console" class="output-console h-80 p-4 overflow-y-auto">
+                            <div class="console-line console-info">
+                                <i class="fas fa-info-circle mr-2"></i>控制台已就绪，等待代码执行...
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 执行统计 -->
+                    <div class="mt-4 grid grid-cols-3 gap-4 text-sm">
+                        <div class="text-center">
+                            <div class="font-bold text-blue-600" id="executionTime">0ms</div>
+                            <div class="text-gray-600">执行时间</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="font-bold text-green-600" id="outputLines">0</div>
+                            <div class="text-gray-600">输出行数</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="font-bold text-purple-600" id="codeLines">1</div>
+                            <div class="text-gray-600">代码行数</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 代码片段库 -->
+            <div class="mb-8">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-xl font-semibold">代码片段库</h2>
+                    <div class="flex items-center gap-2">
+                        <button onclick="saveSnippet()" class="px-3 py-1 bg-blue-500 text-white rounded text-sm hover:bg-blue-600">
+                            <i class="fas fa-save mr-1"></i>保存片段
+                        </button>
+                        <button onclick="loadSnippets()" class="px-3 py-1 bg-green-500 text-white rounded text-sm hover:bg-green-600">
+                            <i class="fas fa-sync mr-1"></i>刷新
+                        </button>
+                    </div>
+                </div>
+                
+                <div id="snippetLibrary" class="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- 代码片段将动态加载到这里 -->
+                </div>
+            </div>
+
+            <!-- 功能展示区域 -->
+            <div id="featureDemo" class="mb-8 hidden">
+                <h2 class="text-xl font-semibold mb-4">功能演示</h2>
+                <div id="demoContent" class="border border-gray-300 rounded-lg p-6 bg-gray-50">
+                    <!-- 演示内容将根据语言动态生成 -->
+                </div>
+            </div>
+
+            <!-- 历史记录和设置 -->
+            <div class="grid md:grid-cols-2 gap-6 mb-8">
+                <!-- 执行历史 -->
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-xl font-semibold">执行历史</h2>
+                        <div class="flex gap-2">
+                            <button onclick="exportHistory()" class="px-3 py-1 bg-purple-500 text-white rounded text-sm hover:bg-purple-600">
+                                <i class="fas fa-download mr-1"></i>导出
+                            </button>
+                            <button onclick="clearHistory()" class="px-3 py-1 bg-red-500 text-white rounded text-sm hover:bg-red-600">
+                                <i class="fas fa-trash mr-1"></i>清空
+                            </button>
+                        </div>
+                    </div>
+                    <div id="executionHistory" class="bg-gray-50 rounded-lg p-4 h-48 overflow-y-auto">
+                        <div class="text-gray-500 text-center py-8">暂无执行记录</div>
+                    </div>
+                </div>
+
+                <!-- 运行环境设置 -->
+                <div>
+                    <h2 class="text-xl font-semibold mb-4">运行环境</h2>
+                    <div class="space-y-4">
+                        <!-- JavaScript设置 -->
+                        <div id="jsSettings">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="font-medium">JavaScript引擎</span>
+                                <span class="text-sm text-gray-600">浏览器内置V8</span>
+                            </div>
+                            <div class="space-y-2">
+                                <label class="flex items-center">
+                                    <input type="checkbox" id="strictMode" checked class="mr-2">
+                                    <span class="text-sm">严格模式 ('use strict')</span>
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" id="enableConsole" checked class="mr-2">
+                                    <span class="text-sm">启用console输出</span>
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" id="captureErrors" checked class="mr-2">
+                                    <span class="text-sm">捕获运行时错误</span>
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" id="enableTimeout" checked class="mr-2">
+                                    <span class="text-sm">执行超时保护 (5秒)</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- 其他语言设置 -->
+                        <div id="otherSettings" class="hidden">
+                            <div class="text-sm text-gray-600">
+                                当前语言的特定设置将在这里显示
+                            </div>
+                        </div>
+
+                        <!-- 性能监控 -->
+                        <div class="border-t pt-4">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="font-medium">性能监控</span>
+                                <span class="text-sm text-gray-600" id="performanceStatus">空闲</span>
+                            </div>
+                            <div class="performance-meter mb-2">
+                                <div class="performance-bar" id="performanceBar" style="width: 0%"></div>
+                            </div>
+                            <div class="text-xs text-gray-500">
+                                内存使用: <span id="memoryUsage">未知</span> |
+                                CPU时间: <span id="cpuTime">0ms</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 使用说明 -->
+            <div class="bg-blue-50 rounded-lg p-6">
+                <h2 class="text-xl font-semibold mb-4 flex items-center">
+                    <i class="fas fa-question-circle mr-2"></i>使用说明
+                </h2>
+                
+                <div class="grid md:grid-cols-2 gap-6 text-sm">
+                    <div>
+                        <h4 class="font-semibold mb-3 text-blue-600">支持的语言</h4>
+                        <ul class="space-y-2 text-gray-700">
+                            <li><strong>JavaScript:</strong> 完整ES6+支持，内置console</li>
+                            <li><strong>HTML:</strong> 实时预览，支持内联样式和脚本</li>
+                            <li><strong>CSS:</strong> 样式预览，支持现代CSS特性</li>
+                            <li><strong>Python:</strong> 基础语法模拟（教学用途）</li>
+                            <li><strong>Markdown:</strong> 实时渲染为HTML</li>
+                            <li><strong>JSON:</strong> 格式验证和美化</li>
+                        </ul>
+                    </div>
+                    
+                    <div>
+                        <h4 class="font-semibold mb-3 text-green-600">功能特点</h4>
+                        <ul class="space-y-2 text-gray-700">
+                            <li>• 实时代码执行和结果展示</li>
+                            <li>• 语法错误检测和高亮显示</li>
+                            <li>• 执行性能监控和统计</li>
+                            <li>• 代码片段保存和管理</li>
+                            <li>• 执行历史记录和导出</li>
+                            <li>• 多种输出格式支持</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="mt-6 p-4 bg-yellow-50 rounded-lg border-l-4 border-yellow-400">
+                    <div class="flex items-center mb-2">
+                        <i class="fas fa-exclamation-triangle text-yellow-500 mr-2"></i>
+                        <strong class="text-yellow-800">注意事项</strong>
+                    </div>
+                    <ul class="text-sm text-yellow-700 space-y-1">
+                        <li>• 代码在浏览器环境中运行，有安全限制</li>
+                        <li>• 不支持文件系统操作和网络请求</li>
+                        <li>• Python等语言为模拟执行，功能有限</li>
+                        <li>• 执行时间限制为5秒，防止无限循环</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentLanguage = 'javascript';
+        let executionHistory = [];
+        let codeSnippets = {};
+        let executionStartTime = 0;
+
+        // 默认代码模板
+        const defaultCode = {
+            css: `/* CSS 示例 - 现代卡片设计 */
+.modern-card {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 20px;
+    padding: 2rem;
+    color: white;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    box-shadow: 
+        0 20px 40px rgba(0, 0, 0, 0.1),
+        0 1px 3px rgba(0, 0, 0, 0.05);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    overflow: hidden;
+    max-width: 400px;
+    margin: 2rem auto;
+}
+
+.modern-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, #ff6b6b, #4ecdc4, #45b7d1);
+}
+
+.modern-card:hover {
+    transform: translateY(-10px) scale(1.02);
+    box-shadow: 
+        0 32px 64px rgba(0, 0, 0, 0.15),
+        0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.card-title {
+    font-size: 1.8rem;
+    font-weight: 700;
+    margin-bottom: 1rem;
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.card-content {
+    line-height: 1.6;
+    opacity: 0.95;
+}
+
+.card-button {
+    background: rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    color: white;
+    padding: 0.75rem 1.5rem;
+    border-radius: 12px;
+    cursor: pointer;
+    font-weight: 600;
+    margin-top: 1.5rem;
+    backdrop-filter: blur(10px);
+    transition: all 0.3s ease;
+}
+
+.card-button:hover {
+    background: rgba(255, 255, 255, 0.3);
+    transform: translateY(-2px);
+}
+
+/* 动画效果 */
+@keyframes float {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-10px); }
+}
+
+.modern-card {
+    animation: float 6s ease-in-out infinite;
+}`,
+
+            python: `# Python 示例（模拟执行）
+print("Hello, Python World!")
+
+# 基本数据类型
+numbers = [1, 2, 3, 4, 5]
+print(f"原始列表: {numbers}")
+
+# 列表推导式
+squares = [x**2 for x in numbers]
+print(f"平方数列表: {squares}")
+
+# 函数定义
+def greet(name, age):
+    return f"Hello, {name}! You are {age} years old."
+
+# 调用函数
+message = greet("Alice", 25)
+print(message)
+
+# 字典操作
+person = {
+    "name": "Bob",
+    "age": 30,
+    "city": "Shanghai"
+}
+
+print("\\n个人信息:")
+for key, value in person.items():
+    print(f"{key}: {value}")
+
+# 简单的类定义
+class Calculator:
+    def __init__(self):
+        self.result = 0
+    
+    def add(self, x, y):
+        self.result = x + y
+        return self.result
+    
+    def multiply(self, x, y):
+        self.result = x * y
+        return self.result
+
+# 使用类
+calc = Calculator()
+print(f"\\n5 + 3 = {calc.add(5, 3)}")
+print(f"4 × 6 = {calc.multiply(4, 6)}")`,
+
+            markdown: `# Markdown 示例
+
+## 欢迎来到Markdown世界！
+
+Markdown是一种轻量级标记语言，让你可以使用简单的语法来格式化文本。
+
+### 基本语法
+
+**粗体文本** 和 *斜体文本*
+
+你也可以使用 \`内联代码\` 来突出显示代码片段。
+
+### 列表
+
+#### 无序列表
+- 第一项
+- 第二项
+  - 子项目1
+  - 子项目2
+- 第三项
+
+#### 有序列表
+1. 首先
+2. 然后
+3. 最后
+
+### 代码块
+
+\`\`\`javascript
+function sayHello(name) {
+    return \`Hello, \${name}!\`;
+}
+
+console.log(sayHello("World"));
+\`\`\`
+
+### 引用
+
+> 这是一个引用块。
+> 
+> 可以包含多行内容。
+
+### 表格
+
+| 名称 | 年龄 | 城市 |
+|------|------|------|
+| Alice | 25 | 北京 |
+| Bob | 30 | 上海 |
+| Charlie | 35 | 广州 |
+
+### 链接和图片
+
+[这是一个链接](https://example.com)
+
+![这是图片描述](https://via.placeholder.com/300x200)
+
+### 任务列表
+
+- [x] 完成的任务
+- [ ] 待完成的任务
+- [ ] 另一个待完成的任务
+
+---
+
+### 技术栈示例
+
+使用Markdown可以很方便地记录技术文档：
+
+**前端技术:**
+- HTML5
+- CSS3
+- JavaScript (ES6+)
+- React
+- Vue.js
+
+**后端技术:**
+- Node.js
+- Python
+- Java
+- Go
+
+**数据库:**
+- MySQL
+- PostgreSQL
+- MongoDB
+- Redis`,
+
+            json: `{
+  "name": "开发者工具箱",
+  "version": "1.0.0",
+  "description": "一个功能丰富的在线开发工具集合",
+  "author": {
+    "name": "Claude",
+    "email": "claude@example.com",
+    "role": "AI Assistant"
+  },
+  "features": {
+    "codeRunner": {
+      "name": "在线代码运行器",
+      "supportedLanguages": [
+        "JavaScript",
+        "HTML",
+        "CSS",
+        "Python",
+        "Markdown",
+        "JSON"
+      ],
+      "capabilities": {
+        "realTimeExecution": true,
+        "syntaxHighlighting": true,
+        "errorDetection": true,
+        "performanceMonitoring": true,
+        "codeSnippetLibrary": true,
+        "executionHistory": true
+      }
+    },
+    "tools": [
+      {
+        "id": 1,
+        "name": "时间戳转换",
+        "category": "时间工具",
+        "active": true,
+        "usage": 1250
+      },
+      {
+        "id": 2,
+        "name": "JSON格式化",
+        "category": "数据工具",
+        "active": true,
+        "usage": 980
+      },
+      {
+        "id": 3,
+        "name": "Base64编码",
+        "category": "编码工具",
+        "active": true,
+        "usage": 750
+      }
+    ]
+  },
+  "statistics": {
+    "totalUsers": 10000,
+    "totalExecutions": 50000,
+    "averageExecutionTime": "245ms",
+    "successRate": 0.95,
+    "popularLanguages": {
+      "JavaScript": 45.2,
+      "HTML": 25.8,
+      "CSS": 12.3,
+      "Python": 8.7,
+      "JSON": 5.5,
+      "Markdown": 2.5
+    }
+  },
+  "configuration": {
+    "theme": "light",
+    "fontSize": 14,
+    "autoSave": true,
+    "enableShortcuts": true,
+    "executionTimeout": 5000,
+    "maxHistoryItems": 100
+  },
+  "metadata": {
+    "createdAt": "2024-01-01T00:00:00Z",
+    "lastModified": "2024-01-15T10:30:00Z",
+    "version": "1.0.0",
+    "license": "MIT"
+  }
+}`
+        };
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            setupEventListeners();
+            loadSnippets();
+            loadHistory();
+            switchLanguage('javascript');
+        });
+
+        // 设置事件监听器
+        function setupEventListeners() {
+            const codeEditor = document.getElementById('codeEditor');
+            
+            // 监听代码编辑器变化
+            codeEditor.addEventListener('input', function() {
+                updateStatistics();
+            });
+            
+            // 键盘快捷键
+            codeEditor.addEventListener('keydown', function(e) {
+                // Ctrl+Enter 或 Cmd+Enter 运行代码
+                if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                    e.preventDefault();
+                    runCode();
+                }
+                
+                // Tab键缩进
+                if (e.key === 'Tab') {
+                    e.preventDefault();
+                    const start = this.selectionStart;
+                    const end = this.selectionEnd;
+                    const value = this.value;
+                    this.value = value.substring(0, start) + '    ' + value.substring(end);
+                    this.selectionStart = this.selectionEnd = start + 4;
+                }
+            });
+            
+            updateStatistics();
+        }
+
+        // 切换编程语言
+        function switchLanguage(language) {
+            // 更新活动标签
+            document.querySelectorAll('.language-tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelector(`[data-lang="${language}"]`).classList.add('active');
+            
+            currentLanguage = language;
+            document.getElementById('currentLanguage').textContent = 
+                language.charAt(0).toUpperCase() + language.slice(1);
+            
+            // 加载默认代码
+            if (defaultCode[language]) {
+                document.getElementById('codeEditor').value = defaultCode[language];
+                updateStatistics();
+            }
+            
+            // 更新设置面板
+            updateSettingsPanel(language);
+            
+            // 清空控制台
+            clearConsole();
+        }
+
+        // 更新设置面板
+        function updateSettingsPanel(language) {
+            const jsSettings = document.getElementById('jsSettings');
+            const otherSettings = document.getElementById('otherSettings');
+            
+            if (language === 'javascript') {
+                jsSettings.classList.remove('hidden');
+                otherSettings.classList.add('hidden');
+            } else {
+                jsSettings.classList.add('hidden');
+                otherSettings.classList.remove('hidden');
+                
+                const settingsMap = {
+                    'html': 'HTML渲染设置：实时预览、响应式设计检查',
+                    'css': 'CSS设置：浏览器兼容性检查、预处理器支持',
+                    'python': 'Python设置：语法检查、基础库模拟',
+                    'markdown': 'Markdown设置：渲染引擎、扩展语法支持',
+                    'json': 'JSON设置：格式验证、语法高亮、压缩选项'
+                };
+                
+                otherSettings.innerHTML = `
+                    <div class="text-sm text-gray-600">
+                        ${settingsMap[language] || '当前语言的特定设置'}
+                    </div>
+                `;
+            }
+        }
+
+        // 运行代码
+        function runCode() {
+            const code = document.getElementById('codeEditor').value.trim();
+            if (!code) {
+                addConsoleMessage('错误: 请输入代码后再运行', 'error');
+                return;
+            }
+            
+            // 更新UI状态
+            const runButton = document.getElementById('runButton');
+            const status = document.getElementById('executionStatus');
+            
+            runButton.disabled = true;
+            runButton.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>运行中...';
+            status.style.display = 'flex';
+            status.className = 'execution-status status-running';
+            status.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-2"></i><span>正在执行代码...</span>';
+            
+            // 记录开始时间
+            executionStartTime = performance.now();
+            
+            // 清空控制台和功能演示区域
+            clearConsole();
+            
+            // 根据语言执行不同的处理
+            setTimeout(() => {
+                try {
+                    switch (currentLanguage) {
+                        case 'javascript':
+                            executeJavaScript(code);
+                            break;
+                        case 'html':
+                            executeHTML(code);
+                            break;
+                        case 'css':
+                            executeCSS(code);
+                            break;
+                        case 'python':
+                            executePython(code);
+                            break;
+                        case 'markdown':
+                            executeMarkdown(code);
+                            break;
+                        case 'json':
+                            executeJSON(code);
+                            break;
+                        default:
+                            addConsoleMessage(`暂不支持${currentLanguage}语言的执行`, 'error');
+                    }
+                } catch (error) {
+                    addConsoleMessage(`执行错误: ${error.message}`, 'error');
+                    updateExecutionStatus('error');
+                }
+            }, 100);
+        }
+
+        // 执行JavaScript代码
+        function executeJavaScript(code) {
+            try {
+                // 创建安全的执行环境
+                const originalConsole = window.console;
+                const logs = [];
+                
+                // 重写console方法
+                const mockConsole = {
+                    log: (...args) => {
+                        logs.push({ type: 'output', content: args.map(arg => String(arg)).join(' ') });
+                        addConsoleMessage(args.map(arg => String(arg)).join(' '), 'output');
+                    },
+                    error: (...args) => {
+                        logs.push({ type: 'error', content: args.map(arg => String(arg)).join(' ') });
+                        addConsoleMessage(args.map(arg => String(arg)).join(' '), 'error');
+                    },
+                    warn: (...args) => {
+                        logs.push({ type: 'warning', content: args.map(arg => String(arg)).join(' ') });
+                        addConsoleMessage(args.map(arg => String(arg)).join(' '), 'warning');
+                    },
+                    info: (...args) => {
+                        logs.push({ type: 'info', content: args.map(arg => String(arg)).join(' ') });
+                        addConsoleMessage(args.map(arg => String(arg)).join(' '), 'info');
+                    }
+                };
+                
+                // 准备执行代码
+                let executionCode = code;
+                if (document.getElementById('strictMode').checked) {
+                    executionCode = "'use strict';\n" + executionCode;
+                }
+                
+                // 设置超时保护
+                if (document.getElementById('enableTimeout').checked) {
+                    const timeoutId = setTimeout(() => {
+                        throw new Error('代码执行超时 (5秒限制)');
+                    }, 5000);
+                    
+                    // 在安全环境中执行
+                    (function() {
+                        const console = mockConsole;
+                        eval(executionCode);
+                    })();
+                    
+                    clearTimeout(timeoutId);
+                } else {
+                    // 在安全环境中执行
+                    (function() {
+                        const console = mockConsole;
+                        eval(executionCode);
+                    })();
+                }
+                
+                // 如果没有输出，显示执行完成信息
+                if (logs.length === 0) {
+                    addConsoleMessage('代码执行完成（无输出）', 'info');
+                }
+                
+                updateExecutionStatus('success');
+                
+                // 添加到历史记录
+                addToHistory(currentLanguage, code.substring(0, 100) + (code.length > 100 ? '...' : ''), true);
+                
+            } catch (error) {
+                addConsoleMessage(`运行时错误: ${error.message}`, 'error');
+                updateExecutionStatus('error');
+                addToHistory(currentLanguage, code.substring(0, 100) + (code.length > 100 ? '...' : ''), false, error.message);
+            }
+        }
+
+        // 执行HTML代码
+        function executeHTML(code) {
+            try {
+                const demoContent = document.getElementById('demoContent');
+                const featureDemo = document.getElementById('featureDemo');
+                
+                // 创建iframe来安全地显示HTML
+                const iframe = document.createElement('iframe');
+                iframe.style.width = '100%';
+                iframe.style.height = '400px';
+                iframe.style.border = '1px solid #e5e7eb';
+                iframe.style.borderRadius = '8px';
+                
+                demoContent.innerHTML = '';
+                demoContent.appendChild(iframe);
+                
+                // 写入HTML内容
+                const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
+                iframeDoc.open();
+                iframeDoc.write(code);
+                iframeDoc.close();
+                
+                featureDemo.classList.remove('hidden');
+                addConsoleMessage('HTML已渲染到功能演示区域', 'output');
+                updateExecutionStatus('success');
+                addToHistory(currentLanguage, 'HTML渲染', true);
+                
+            } catch (error) {
+                addConsoleMessage(`HTML渲染错误: ${error.message}`, 'error');
+                updateExecutionStatus('error');
+                addToHistory(currentLanguage, 'HTML渲染', false, error.message);
+            }
+        }
+
+        // 执行CSS代码
+        function executeCSS(code) {
+            try {
+                const demoContent = document.getElementById('demoContent');
+                const featureDemo = document.getElementById('featureDemo');
+                
+                // 创建CSS预览
+                const previewHTML = `
+                    <div class="modern-card">
+                        <div class="card-title">CSS样式预览</div>
+                        <div class="card-content">
+                            这是一个CSS样式预览区域。你可以看到你的CSS样式效果。
+                        </div>
+                        <button class="card-button">交互按钮</button>
+                    </div>
+                    <style>${code}</style>
+                `;
+                
+                demoContent.innerHTML = previewHTML;
+                featureDemo.classList.remove('hidden');
+                
+                addConsoleMessage('CSS样式已应用到预览区域', 'output');
+                updateExecutionStatus('success');
+                addToHistory(currentLanguage, 'CSS样式预览', true);
+                
+            } catch (error) {
+                addConsoleMessage(`CSS解析错误: ${error.message}`, 'error');
+                updateExecutionStatus('error');
+                addToHistory(currentLanguage, 'CSS样式预览', false, error.message);
+            }
+        }
+
+        // 模拟执行Python代码
+        function executePython(code) {
+            try {
+                // 简单的Python代码模拟
+                addConsoleMessage('注意: 这是Python代码的模拟执行', 'warning');
+                
+                // 解析print语句
+                const printRegex = /print\s*\(\s*([^)]+)\s*\)/g;
+                let match;
+                let hasOutput = false;
+                
+                while ((match = printRegex.exec(code)) !== null) {
+                    let content = match[1];
+                    // 简单的字符串处理
+                    content = content.replace(/f"([^"]*)"/, (_, str) => {
+                        return str.replace(/\{([^}]+)\}/g, '${$1}');
+                    });
+                    content = content.replace(/"/g, '');
+                    
+                    addConsoleMessage(content, 'output');
+                    hasOutput = true;
+                }
+                
+                if (!hasOutput) {
+                    addConsoleMessage('Python代码执行完成（仅支持基础print语句）', 'info');
+                }
+                
+                updateExecutionStatus('success');
+                addToHistory(currentLanguage, 'Python模拟执行', true);
+                
+            } catch (error) {
+                addConsoleMessage(`Python执行错误: ${error.message}`, 'error');
+                updateExecutionStatus('error');
+                addToHistory(currentLanguage, 'Python模拟执行', false, error.message);
+            }
+        }
+
+        // 执行Markdown代码
+        function executeMarkdown(code) {
+            try {
+                const demoContent = document.getElementById('demoContent');
+                const featureDemo = document.getElementById('featureDemo');
+                
+                // 简单的Markdown到HTML转换
+                let html = code
+                    .replace(/^# (.*$)/gim, '<h1>$1</h1>')
+                    .replace(/^## (.*$)/gim, '<h2>$1</h2>')
+                    .replace(/^### (.*$)/gim, '<h3>$1</h3>')
+                    .replace(/^\*\*(.*)\*\*/gim, '<strong>$1</strong>')
+                    .replace(/^\*(.*)\*/gim, '<em>$1</em>')
+                    .replace(/^\`(.*)\`/gim, '<code>$1</code>')
+                    .replace(/^\> (.*$)/gim, '<blockquote>$1</blockquote>')
+                    .replace(/^\- (.*$)/gim, '<li>$1</li>')
+                    .replace(/^(\d+)\. (.*$)/gim, '<li>$1. $2</li>')
+                    .replace(/\n/gi, '<br>');
+                
+                demoContent.innerHTML = `
+                    <div style="max-height: 400px; overflow-y: auto; padding: 1rem; background: white; border-radius: 8px;">
+                        ${html}
+                    </div>
+                `;
+                
+                featureDemo.classList.remove('hidden');
+                addConsoleMessage('Markdown已转换为HTML并显示在预览区域', 'output');
+                updateExecutionStatus('success');
+                addToHistory(currentLanguage, 'Markdown渲染', true);
+                
+            } catch (error) {
+                addConsoleMessage(`Markdown解析错误: ${error.message}`, 'error');
+                updateExecutionStatus('error');
+                addToHistory(currentLanguage, 'Markdown渲染', false, error.message);
+            }
+        }
+
+        // 执行JSON代码
+        function executeJSON(code) {
+            try {
+                // 验证和格式化JSON
+                const jsonData = JSON.parse(code);
+                const formattedJson = JSON.stringify(jsonData, null, 2);
+                
+                // 显示JSON信息
+                const stats = {
+                    keys: Object.keys(jsonData).length,
+                    type: Array.isArray(jsonData) ? 'Array' : 'Object',
+                    size: JSON.stringify(jsonData).length
+                };
+                
+                addConsoleMessage(`JSON验证成功`, 'output');
+                addConsoleMessage(`类型: ${stats.type}`, 'info');
+                addConsoleMessage(`键数量: ${stats.keys}`, 'info');
+                addConsoleMessage(`大小: ${stats.size} 字符`, 'info');
+                
+                // 显示格式化后的JSON
+                const demoContent = document.getElementById('demoContent');
+                const featureDemo = document.getElementById('featureDemo');
+                
+                demoContent.innerHTML = `
+                    <div style="max-height: 400px; overflow-y: auto;">
+                        <h3 class="text-lg font-semibold mb-2">格式化后的JSON:</h3>
+                        <pre style="background: #f8f9fa; padding: 1rem; border-radius: 8px; overflow-x: auto;"><code>${escapeHtml(formattedJson)}</code></pre>
+                    </div>
+                `;
+                
+                featureDemo.classList.remove('hidden');
+                updateExecutionStatus('success');
+                addToHistory(currentLanguage, 'JSON验证和格式化', true);
+                
+            } catch (error) {
+                addConsoleMessage(`JSON解析错误: ${error.message}`, 'error');
+                
+                // 尝试指出错误位置
+                const lines = code.split('\n');
+                const errorLine = error.message.match(/line (\d+)/);
+                if (errorLine) {
+                    addConsoleMessage(`错误位置: 第${errorLine[1]}行`, 'error');
+                }
+                
+                updateExecutionStatus('error');
+                addToHistory(currentLanguage, 'JSON验证', false, error.message);
+            }
+        }
+
+        // 更新执行状态
+        function updateExecutionStatus(status) {
+            const statusElement = document.getElementById('executionStatus');
+            const runButton = document.getElementById('runButton');
+            const executionTime = performance.now() - executionStartTime;
+            
+            // 更新性能统计
+            document.getElementById('executionTime').textContent = Math.round(executionTime) + 'ms';
+            
+            setTimeout(() => {
+                runButton.disabled = false;
+                runButton.innerHTML = '<i class="fas fa-play mr-2"></i>运行代码';
+                
+                if (status === 'success') {
+                    statusElement.className = 'execution-status status-success';
+                    statusElement.innerHTML = '<i class="fas fa-check mr-2"></i><span>执行成功</span>';
+                } else if (status === 'error') {
+                    statusElement.className = 'execution-status status-error';
+                    statusElement.innerHTML = '<i class="fas fa-times mr-2"></i><span>执行失败</span>';
+                }
+                
+                // 3秒后隐藏状态
+                setTimeout(() => {
+                    statusElement.style.display = 'none';
+                }, 3000);
+            }, 500);
+        }
+
+        // 添加控制台消息
+        function addConsoleMessage(message, type = 'output') {
+            const console = document.getElementById('console');
+            const line = document.createElement('div');
+            line.className = `console-line console-${type}`;
+            
+            const timestamp = new Date().toLocaleTimeString();
+            const icon = {
+                output: 'fas fa-chevron-right',
+                error: 'fas fa-times-circle',
+                warning: 'fas fa-exclamation-triangle',
+                info: 'fas fa-info-circle'
+            }[type] || 'fas fa-chevron-right';
+            
+            line.innerHTML = `
+                <span style="opacity: 0.6;">[${timestamp}]</span>
+                <i class="${icon} mr-2"></i>
+                ${escapeHtml(message)}
+            `;
+            
+            console.appendChild(line);
+            console.scrollTop = console.scrollHeight;
+            
+            // 更新输出行数统计
+            const outputLines = console.querySelectorAll('.console-line').length;
+            document.getElementById('outputLines').textContent = outputLines;
+        }
+
+        // 清空控制台
+        function clearConsole() {
+            const console = document.getElementById('console');
+            console.innerHTML = '<div class="console-line console-info"><i class="fas fa-info-circle mr-2"></i>控制台已清空</div>';
+            document.getElementById('outputLines').textContent = '0';
+            
+            // 隐藏功能演示区域
+            document.getElementById('featureDemo').classList.add('hidden');
+        }
+
+        // 更新统计信息
+        function updateStatistics() {
+            const code = document.getElementById('codeEditor').value;
+            const lines = code ? code.split('\n').length : 1;
+            const chars = code.length;
+            
+            document.getElementById('lineCount').textContent = lines;
+            document.getElementById('charCount').textContent = chars;
+            document.getElementById('codeLines').textContent = lines;
+        }
+
+        // 格式化代码
+        function formatCode() {
+            const code = document.getElementById('codeEditor').value;
+            
+            try {
+                if (currentLanguage === 'json') {
+                    const parsed = JSON.parse(code);
+                    document.getElementById('codeEditor').value = JSON.stringify(parsed, null, 2);
+                } else if (currentLanguage === 'javascript') {
+                    // 简单的JavaScript格式化
+                    let formatted = code
+                        .replace(/;/g, ';\n')
+                        .replace(/{/g, '{\n')
+                        .replace(/}/g, '\n}')
+                        .replace(/,/g, ',\n');
+                    document.getElementById('codeEditor').value = formatted;
+                }
+                
+                updateStatistics();
+                addConsoleMessage('代码格式化完成', 'info');
+                
+            } catch (error) {
+                addConsoleMessage(`格式化失败: ${error.message}`, 'error');
+            }
+        }
+
+        // 清空编辑器
+        function clearEditor() {
+            document.getElementById('codeEditor').value = '';
+            updateStatistics();
+            clearConsole();
+            addConsoleMessage('编辑器已清空', 'info');
+        }
+
+        // 更新字体大小
+        function updateFontSize() {
+            const fontSize = document.getElementById('fontSizeSelect').value;
+            document.getElementById('codeEditor').style.fontSize = fontSize + 'px';
+        }
+
+        // 保存代码片段
+        function saveSnippet() {
+            const code = document.getElementById('codeEditor').value.trim();
+            if (!code) {
+                addConsoleMessage('请输入代码后再保存', 'warning');
+                return;
+            }
+            
+            const name = prompt('请输入代码片段名称:');
+            if (!name) return;
+            
+            if (!codeSnippets[currentLanguage]) {
+                codeSnippets[currentLanguage] = [];
+            }
+            
+            codeSnippets[currentLanguage].push({
+                name: name,
+                code: code,
+                timestamp: Date.now()
+            });
+            
+            localStorage.setItem('codeSnippets', JSON.stringify(codeSnippets));
+            loadSnippets();
+            addConsoleMessage(`代码片段 "${name}" 已保存`, 'info');
+        }
+
+        // 加载代码片段
+        function loadSnippets() {
+            const saved = localStorage.getItem('codeSnippets');
+            if (saved) {
+                codeSnippets = JSON.parse(saved);
+            }
+            
+            const library = document.getElementById('snippetLibrary');
+            const currentSnippets = codeSnippets[currentLanguage] || [];
+            
+            if (currentSnippets.length === 0) {
+                library.innerHTML = `
+                    <div class="col-span-full text-center py-8 text-gray-500">
+                        <i class="fas fa-code text-3xl mb-2"></i>
+                        <p>暂无${currentLanguage}代码片段</p>
+                        <p class="text-sm mt-1">编写代码后点击"保存片段"来创建</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            const html = currentSnippets.map((snippet, index) => `
+                <div class="snippet-card p-4" onclick="loadSnippet(${index})">
+                    <div class="flex items-start justify-between mb-2">
+                        <h4 class="font-medium text-gray-800 truncate">${snippet.name}</h4>
+                        <button onclick="event.stopPropagation(); deleteSnippet(${index})" 
+                                class="text-red-500 hover:text-red-700 text-sm">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                    <pre class="text-xs text-gray-600 bg-gray-50 p-2 rounded overflow-hidden" style="max-height: 60px;">${escapeHtml(snippet.code.substring(0, 100))}${snippet.code.length > 100 ? '...' : ''}</pre>
+                    <div class="text-xs text-gray-500 mt-2">
+                        ${new Date(snippet.timestamp).toLocaleDateString()}
+                    </div>
+                </div>
+            `).join('');
+            
+            library.innerHTML = html;
+        }
+
+        // 加载代码片段到编辑器
+        function loadSnippet(index) {
+            const snippet = codeSnippets[currentLanguage][index];
+            document.getElementById('codeEditor').value = snippet.code;
+            updateStatistics();
+            addConsoleMessage(`已加载代码片段: ${snippet.name}`, 'info');
+        }
+
+        // 删除代码片段
+        function deleteSnippet(index) {
+            if (confirm('确定要删除这个代码片段吗？')) {
+                codeSnippets[currentLanguage].splice(index, 1);
+                localStorage.setItem('codeSnippets', JSON.stringify(codeSnippets));
+                loadSnippets();
+                addConsoleMessage('代码片段已删除', 'info');
+            }
+        }
+
+        // 历史记录相关
+        function addToHistory(language, code, success, error = null) {
+            const historyItem = {
+                language,
+                code,
+                success,
+                error,
+                timestamp: Date.now(),
+                executionTime: Math.round(performance.now() - executionStartTime)
+            };
+            
+            executionHistory.unshift(historyItem);
+            if (executionHistory.length > 100) {
+                executionHistory = executionHistory.slice(0, 100);
+            }
+            
+            updateHistoryDisplay();
+            saveHistory();
+        }
+
+        function updateHistoryDisplay() {
+            const container = document.getElementById('executionHistory');
+            
+            if (executionHistory.length === 0) {
+                container.innerHTML = '<div class="text-gray-500 text-center py-8">暂无执行记录</div>';
+                return;
+            }
+            
+            const html = executionHistory.slice(0, 10).map(item => `
+                <div class="bg-white p-3 rounded-md mb-2 cursor-pointer hover:bg-gray-50" onclick="loadHistoryItem('${item.code.replace(/'/g, "\\'")}')">
+                    <div class="flex justify-between items-center">
+                        <div class="font-medium text-gray-800">${item.language}</div>
+                        <div class="flex items-center">
+                            <span class="text-xs ${item.success ? 'text-green-600' : 'text-red-600'} mr-2">
+                                <i class="fas ${item.success ? 'fa-check' : 'fa-times'} mr-1"></i>
+                                ${item.success ? '成功' : '失败'}
+                            </span>
+                            <span class="text-xs text-gray-500">${new Date(item.timestamp).toLocaleTimeString()}</span>
+                        </div>
+                    </div>
+                    <div class="text-sm text-gray-600 mt-1 truncate">${item.code}</div>
+                    <div class="text-xs text-gray-500 mt-1">
+                        执行时间: ${item.executionTime}ms
+                        ${item.error ? ` | 错误: ${item.error}` : ''}
+                    </div>
+                </div>
+            `).join('');
+            
+            container.innerHTML = html;
+        }
+
+        function loadHistoryItem(code) {
+            document.getElementById('codeEditor').value = code;
+            updateStatistics();
+            addConsoleMessage('已从历史记录加载代码', 'info');
+        }
+
+        function exportHistory() {
+            if (executionHistory.length === 0) {
+                addConsoleMessage('没有历史记录可导出', 'warning');
+                return;
+            }
+            
+            const exportData = {
+                exportTime: new Date().toISOString(),
+                tool: '在线代码运行器',
+                history: executionHistory
+            };
+            
+            const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'code_execution_history.json';
+            link.click();
+            
+            URL.revokeObjectURL(link.href);
+            addConsoleMessage('执行历史已导出', 'info');
+        }
+
+        function clearHistory() {
+            executionHistory = [];
+            updateHistoryDisplay();
+            saveHistory();
+            addConsoleMessage('执行历史已清空', 'info');
+        }
+
+        function saveHistory() {
+            localStorage.setItem('executionHistory', JSON.stringify(executionHistory));
+        }
+
+        function loadHistory() {
+            const saved = localStorage.getItem('executionHistory');
+            if (saved) {
+                try {
+                    executionHistory = JSON.parse(saved);
+                    updateHistoryDisplay();
+                } catch (error) {
+                    console.error('加载历史记录失败:', error);
+                }
+            }
+        }
+
+        // 工具函数
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>

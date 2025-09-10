@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>正则表达式测试工具</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .match-highlight {
+            background-color: #fef3c7;
+            border: 1px solid #f59e0b;
+            border-radius: 2px;
+            padding: 1px 2px;
+        }
+        .group-highlight-1 { background-color: #dbeafe; }
+        .group-highlight-2 { background-color: #dcfce7; }
+        .group-highlight-3 { background-color: #fef3c7; }
+        .group-highlight-4 { background-color: #fce7f3; }
+        .regex-error { border-color: #ef4444; background-color: #fef2f2; }
+        .regex-valid { border-color: #10b981; background-color: #f0fdf4; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="flex items-center mb-8">
+            <button onclick="window.close()" class="mr-4 text-gray-600 hover:text-gray-800">
+                <i class="fas fa-arrow-left text-xl"></i>
+            </button>
+            <h1 class="text-3xl font-bold text-gray-800">正则表达式测试工具</h1>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- 正则表达式输入 -->
+            <div class="lg:col-span-2 space-y-6">
+                <!-- 正则表达式 -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-semibold text-gray-800">正则表达式</h2>
+                        <div class="flex space-x-2">
+                            <button onclick="clearRegex()" class="text-sm px-3 py-1 text-red-600 border border-red-600 rounded hover:bg-red-50">
+                                清空
+                            </button>
+                            <button onclick="showExamples()" class="text-sm px-3 py-1 text-blue-600 border border-blue-600 rounded hover:bg-blue-50">
+                                示例
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <input type="text" id="regexInput" placeholder="输入正则表达式..." 
+                                   class="w-full px-4 py-3 border border-gray-300 rounded-lg font-mono text-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                   oninput="testRegex()">
+                            <div id="regexStatus" class="mt-2 text-sm"></div>
+                        </div>
+                        
+                        <!-- 标志选项 -->
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">修饰符</label>
+                            <div class="flex flex-wrap gap-4">
+                                <label class="flex items-center">
+                                    <input type="checkbox" id="flagGlobal" class="mr-2" onchange="testRegex()">
+                                    <span class="text-sm">g (全局匹配)</span>
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" id="flagIgnoreCase" class="mr-2" onchange="testRegex()">
+                                    <span class="text-sm">i (忽略大小写)</span>
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" id="flagMultiline" class="mr-2" onchange="testRegex()">
+                                    <span class="text-sm">m (多行模式)</span>
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" id="flagDotAll" class="mr-2" onchange="testRegex()">
+                                    <span class="text-sm">s (点匹配换行)</span>
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" id="flagUnicode" class="mr-2" onchange="testRegex()">
+                                    <span class="text-sm">u (Unicode)</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 测试文本 -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-semibold text-gray-800">测试文本</h2>
+                        <div class="flex space-x-2">
+                            <button onclick="loadSampleText()" class="text-sm px-3 py-1 text-green-600 border border-green-600 rounded hover:bg-green-50">
+                                示例文本
+                            </button>
+                            <button onclick="clearText()" class="text-sm px-3 py-1 text-red-600 border border-red-600 rounded hover:bg-red-50">
+                                清空
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <textarea id="testText" 
+                              placeholder="输入要测试的文本..."
+                              class="w-full h-64 p-4 border border-gray-300 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-green-500"
+                              oninput="testRegex()"></textarea>
+                </div>
+
+                <!-- 匹配结果 -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-800">高亮显示</h2>
+                    <div id="highlightedText" class="p-4 border border-gray-300 rounded-lg min-h-32 whitespace-pre-wrap font-mono text-sm bg-gray-50"></div>
+                </div>
+            </div>
+
+            <!-- 右侧面板 -->
+            <div class="space-y-6">
+                <!-- 匹配信息 -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h3 class="text-lg font-semibold mb-4 text-gray-800">匹配信息</h3>
+                    <div id="matchInfo" class="space-y-2 text-sm">
+                        <div class="text-gray-500">输入正则表达式开始测试</div>
+                    </div>
+                </div>
+
+                <!-- 匹配详情 -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h3 class="text-lg font-semibold mb-4 text-gray-800">匹配详情</h3>
+                    <div id="matchDetails" class="space-y-2 max-h-96 overflow-y-auto">
+                        <div class="text-gray-500">暂无匹配结果</div>
+                    </div>
+                </div>
+
+                <!-- 替换功能 -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h3 class="text-lg font-semibold mb-4 text-gray-800">替换功能</h3>
+                    <div class="space-y-3">
+                        <input type="text" id="replaceText" placeholder="替换为..." 
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500">
+                        <button onclick="performReplace()" class="w-full px-4 py-2 bg-purple-500 text-white rounded hover:bg-purple-600">
+                            执行替换
+                        </button>
+                        <div id="replaceResult" class="hidden p-3 bg-purple-50 rounded-lg text-sm"></div>
+                    </div>
+                </div>
+
+                <!-- 常用正则 -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h3 class="text-lg font-semibold mb-4 text-gray-800">常用正则</h3>
+                    <div class="space-y-2">
+                        <button onclick="useCommonRegex('email')" class="w-full text-left px-3 py-2 text-sm bg-gray-50 hover:bg-gray-100 rounded">
+                            📧 邮箱地址
+                        </button>
+                        <button onclick="useCommonRegex('phone')" class="w-full text-left px-3 py-2 text-sm bg-gray-50 hover:bg-gray-100 rounded">
+                            📱 手机号码
+                        </button>
+                        <button onclick="useCommonRegex('url')" class="w-full text-left px-3 py-2 text-sm bg-gray-50 hover:bg-gray-100 rounded">
+                            🔗 URL链接
+                        </button>
+                        <button onclick="useCommonRegex('ip')" class="w-full text-left px-3 py-2 text-sm bg-gray-50 hover:bg-gray-100 rounded">
+                            🌐 IP地址
+                        </button>
+                        <button onclick="useCommonRegex('date')" class="w-full text-left px-3 py-2 text-sm bg-gray-50 hover:bg-gray-100 rounded">
+                            📅 日期格式
+                        </button>
+                        <button onclick="useCommonRegex('number')" class="w-full text-left px-3 py-2 text-sm bg-gray-50 hover:bg-gray-100 rounded">
+                            🔢 数字
+                        </button>
+                        <button onclick="useCommonRegex('chinese')" class="w-full text-left px-3 py-2 text-sm bg-gray-50 hover:bg-gray-100 rounded">
+                            🀄 中文字符
+                        </button>
+                        <button onclick="useCommonRegex('html')" class="w-full text-left px-3 py-2 text-sm bg-gray-50 hover:bg-gray-100 rounded">
+                            🏷️ HTML标签
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 分割和提取 -->
+        <div class="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- 分割功能 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">文本分割</h3>
+                <button onclick="splitText()" class="w-full px-4 py-2 bg-indigo-500 text-white rounded hover:bg-indigo-600 mb-4">
+                    使用正则分割文本
+                </button>
+                <div id="splitResult" class="max-h-60 overflow-y-auto p-3 bg-gray-50 rounded-lg text-sm"></div>
+            </div>
+
+            <!-- 提取功能 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">数据提取</h3>
+                <button onclick="extractData()" class="w-full px-4 py-2 bg-cyan-500 text-white rounded hover:bg-cyan-600 mb-4">
+                    提取所有匹配项
+                </button>
+                <div id="extractResult" class="max-h-60 overflow-y-auto p-3 bg-gray-50 rounded-lg text-sm"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentRegex = null;
+        let currentMatches = [];
+
+        // 测试正则表达式
+        function testRegex() {
+            const regexInput = document.getElementById('regexInput').value;
+            const testText = document.getElementById('testText').value;
+            const regexInputEl = document.getElementById('regexInput');
+
+            if (!regexInput) {
+                resetDisplay();
+                return;
+            }
+
+            try {
+                const flags = getFlags();
+                currentRegex = new RegExp(regexInput, flags);
+                
+                regexInputEl.className = regexInputEl.className.replace(/regex-\w+/, '') + ' regex-valid';
+                document.getElementById('regexStatus').innerHTML = '<span class="text-green-600">✓ 正则表达式有效</span>';
+                
+                if (testText) {
+                    performMatching(testText);
+                } else {
+                    resetMatchDisplay();
+                }
+            } catch (error) {
+                regexInputEl.className = regexInputEl.className.replace(/regex-\w+/, '') + ' regex-error';
+                document.getElementById('regexStatus').innerHTML = `<span class="text-red-600">✗ 错误: ${error.message}</span>`;
+                resetMatchDisplay();
+            }
+        }
+
+        // 获取标志
+        function getFlags() {
+            let flags = '';
+            if (document.getElementById('flagGlobal').checked) flags += 'g';
+            if (document.getElementById('flagIgnoreCase').checked) flags += 'i';
+            if (document.getElementById('flagMultiline').checked) flags += 'm';
+            if (document.getElementById('flagDotAll').checked) flags += 's';
+            if (document.getElementById('flagUnicode').checked) flags += 'u';
+            return flags;
+        }
+
+        // 执行匹配
+        function performMatching(text) {
+            if (!currentRegex) return;
+
+            const matches = [];
+            let match;
+            
+            if (currentRegex.global) {
+                while ((match = currentRegex.exec(text)) !== null) {
+                    matches.push({
+                        match: match[0],
+                        index: match.index,
+                        groups: match.slice(1),
+                        namedGroups: match.groups || {}
+                    });
+                    if (!currentRegex.global) break;
+                }
+                currentRegex.lastIndex = 0; // 重置
+            } else {
+                match = currentRegex.exec(text);
+                if (match) {
+                    matches.push({
+                        match: match[0],
+                        index: match.index,
+                        groups: match.slice(1),
+                        namedGroups: match.groups || {}
+                    });
+                }
+            }
+
+            currentMatches = matches;
+            updateMatchInfo(matches);
+            highlightMatches(text, matches);
+            updateMatchDetails(matches);
+        }
+
+        // 更新匹配信息
+        function updateMatchInfo(matches) {
+            const matchInfo = document.getElementById('matchInfo');
+            if (matches.length === 0) {
+                matchInfo.innerHTML = '<div class="text-red-600">❌ 无匹配结果</div>';
+            } else {
+                matchInfo.innerHTML = `
+                    <div class="text-green-600">✅ 找到 ${matches.length} 个匹配</div>
+                    <div class="text-gray-600">第一个匹配位置: ${matches[0].index}</div>
+                    <div class="text-gray-600">匹配长度: ${matches[0].match.length}</div>
+                `;
+            }
+        }
+
+        // 高亮显示匹配
+        function highlightMatches(text, matches) {
+            const highlightedDiv = document.getElementById('highlightedText');
+            
+            if (matches.length === 0) {
+                highlightedDiv.textContent = text || '输入文本进行测试...';
+                return;
+            }
+
+            let highlightedText = text;
+            const sortedMatches = [...matches].sort((a, b) => b.index - a.index);
+
+            sortedMatches.forEach(matchObj => {
+                const before = highlightedText.substring(0, matchObj.index);
+                const matchText = highlightedText.substring(matchObj.index, matchObj.index + matchObj.match.length);
+                const after = highlightedText.substring(matchObj.index + matchObj.match.length);
+                
+                highlightedText = before + `<span class="match-highlight">${escapeHtml(matchText)}</span>` + after;
+            });
+
+            highlightedDiv.innerHTML = highlightedText;
+        }
+
+        // 更新匹配详情
+        function updateMatchDetails(matches) {
+            const detailsDiv = document.getElementById('matchDetails');
+            
+            if (matches.length === 0) {
+                detailsDiv.innerHTML = '<div class="text-gray-500">暂无匹配结果</div>';
+                return;
+            }
+
+            let detailsHtml = '';
+            matches.forEach((matchObj, index) => {
+                detailsHtml += `
+                    <div class="p-3 border border-gray-200 rounded-lg mb-3">
+                        <div class="font-medium text-blue-600">匹配 ${index + 1}</div>
+                        <div class="text-sm text-gray-600">位置: ${matchObj.index}-${matchObj.index + matchObj.match.length}</div>
+                        <div class="text-sm mt-1"><strong>内容:</strong> "<code>${escapeHtml(matchObj.match)}</code>"</div>
+                        ${matchObj.groups.length > 0 ? `
+                            <div class="text-sm mt-2">
+                                <strong>捕获组:</strong>
+                                <ul class="ml-4 mt-1">
+                                    ${matchObj.groups.map((group, i) => `<li>$${i + 1}: "${escapeHtml(group || '')}"</li>`).join('')}
+                                </ul>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            });
+
+            detailsDiv.innerHTML = detailsHtml;
+        }
+
+        // 执行替换
+        function performReplace() {
+            const testText = document.getElementById('testText').value;
+            const replaceText = document.getElementById('replaceText').value;
+            
+            if (!currentRegex || !testText) {
+                alert('请输入正则表达式和测试文本');
+                return;
+            }
+
+            try {
+                const result = testText.replace(currentRegex, replaceText);
+                const resultDiv = document.getElementById('replaceResult');
+                
+                resultDiv.innerHTML = `
+                    <div class="font-medium mb-2">替换结果:</div>
+                    <div class="p-2 bg-white border rounded text-xs font-mono whitespace-pre-wrap">${escapeHtml(result)}</div>
+                    <button onclick="copyReplace()" class="mt-2 text-xs text-purple-600 hover:text-purple-800">复制结果</button>
+                `;
+                resultDiv.classList.remove('hidden');
+            } catch (error) {
+                alert('替换失败: ' + error.message);
+            }
+        }
+
+        // 文本分割
+        function splitText() {
+            const testText = document.getElementById('testText').value;
+            
+            if (!currentRegex || !testText) {
+                alert('请输入正则表达式和测试文本');
+                return;
+            }
+
+            const parts = testText.split(currentRegex);
+            const resultDiv = document.getElementById('splitResult');
+            
+            let resultHtml = `<div class="font-medium mb-2">分割结果 (${parts.length} 部分):</div>`;
+            parts.forEach((part, index) => {
+                resultHtml += `<div class="p-2 mb-1 bg-white border rounded text-xs">${index + 1}: "${escapeHtml(part)}"</div>`;
+            });
+            
+            resultDiv.innerHTML = resultHtml;
+        }
+
+        // 数据提取
+        function extractData() {
+            if (currentMatches.length === 0) {
+                document.getElementById('extractResult').innerHTML = '<div class="text-gray-500">无数据可提取</div>';
+                return;
+            }
+
+            const resultDiv = document.getElementById('extractResult');
+            let resultHtml = `<div class="font-medium mb-2">提取结果 (${currentMatches.length} 项):</div>`;
+            
+            currentMatches.forEach((matchObj, index) => {
+                resultHtml += `<div class="p-2 mb-1 bg-white border rounded text-xs">${index + 1}: "${escapeHtml(matchObj.match)}"</div>`;
+            });
+            
+            resultDiv.innerHTML = resultHtml;
+        }
+
+        // 使用常用正则
+        function useCommonRegex(type) {
+            const commonRegexes = {
+                email: {
+                    pattern: '[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}',
+                    flags: 'g',
+                    sample: '联系我们: admin@example.com 或 support@test.org'
+                },
+                phone: {
+                    pattern: '1[3-9]\\d{9}',
+                    flags: 'g',
+                    sample: '手机号码: 13812345678, 15987654321'
+                },
+                url: {
+                    pattern: 'https?://[\\w\\-._~:/?#[\\]@!$&\'()*+,;=]+',
+                    flags: 'g',
+                    sample: '访问 https://www.example.com 或 http://test.org/page'
+                },
+                ip: {
+                    pattern: '(?:(?:25[0-5]|2[0-4]\\d|[01]?\\d\\d?)\\.){3}(?:25[0-5]|2[0-4]\\d|[01]?\\d\\d?)',
+                    flags: 'g',
+                    sample: 'IP地址: 192.168.1.1, 10.0.0.1, 127.0.0.1'
+                },
+                date: {
+                    pattern: '\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}',
+                    flags: 'g',
+                    sample: '日期: 2024-01-01, 2023/12/25, 2024-3-15'
+                },
+                number: {
+                    pattern: '-?\\d+(\\.\\d+)?',
+                    flags: 'g',
+                    sample: '数字: 123, -45.67, 3.14, 0, -0.5'
+                },
+                chinese: {
+                    pattern: '[\\u4e00-\\u9fa5]+',
+                    flags: 'g',
+                    sample: '中文内容: 这是一段中文text和English混合的内容'
+                },
+                html: {
+                    pattern: '<[^>]+>',
+                    flags: 'g',
+                    sample: 'HTML: <div class="test">内容</div><p>段落</p>'
+                }
+            };
+
+            const regex = commonRegexes[type];
+            if (regex) {
+                document.getElementById('regexInput').value = regex.pattern;
+                document.getElementById('testText').value = regex.sample;
+                
+                // 设置标志
+                document.getElementById('flagGlobal').checked = regex.flags.includes('g');
+                document.getElementById('flagIgnoreCase').checked = regex.flags.includes('i');
+                document.getElementById('flagMultiline').checked = regex.flags.includes('m');
+                
+                testRegex();
+            }
+        }
+
+        // 工具函数
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function resetDisplay() {
+            document.getElementById('regexStatus').innerHTML = '';
+            document.getElementById('regexInput').className = document.getElementById('regexInput').className.replace(/regex-\w+/, '');
+            resetMatchDisplay();
+        }
+
+        function resetMatchDisplay() {
+            document.getElementById('matchInfo').innerHTML = '<div class="text-gray-500">输入正则表达式开始测试</div>';
+            document.getElementById('highlightedText').textContent = '输入文本进行测试...';
+            document.getElementById('matchDetails').innerHTML = '<div class="text-gray-500">暂无匹配结果</div>';
+        }
+
+        function clearRegex() {
+            document.getElementById('regexInput').value = '';
+            resetDisplay();
+        }
+
+        function clearText() {
+            document.getElementById('testText').value = '';
+            document.getElementById('highlightedText').textContent = '输入文本进行测试...';
+        }
+
+        function loadSampleText() {
+            const sample = `Hello World! 你好世界！
+邮箱: admin@example.com, test@gmail.com
+电话: 13812345678, 15987654321
+网址: https://www.example.com, http://test.org
+日期: 2024-01-01, 2023/12/25
+数字: 123, -45.67, 3.14
+HTML: <div class="container">内容</div>
+这是一个包含各种格式的测试文本。`;
+            document.getElementById('testText').value = sample;
+            testRegex();
+        }
+
+        function showExamples() {
+            const examples = `常用正则表达式示例：
+
+邮箱: [a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}
+手机: 1[3-9]\\d{9}
+URL: https?://[\\w\\-._~:/?#[\\]@!$&'()*+,;=]+
+中文: [\\u4e00-\\u9fa5]+
+数字: -?\\d+(\\.\\d+)?`;
+            alert(examples);
+        }
+
+        function copyReplace() {
+            const resultText = document.querySelector('#replaceResult .font-mono').textContent;
+            navigator.clipboard.writeText(resultText).then(() => {
+                alert('已复制到剪贴板');
+            });
+        }
+
+        // 初始化
+        document.getElementById('flagGlobal').checked = true;
+    </script>
+</body>
+</html>

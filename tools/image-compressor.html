@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图片压缩工具 - 工具箱</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .image-preview {
+            max-width: 100%;
+            max-height: 300px;
+            object-fit: contain;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .drop-zone {
+            border: 2px dashed #d1d5db;
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+        .drop-zone.dragover {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+            transform: scale(1.02);
+        }
+        .compression-slider {
+            background: linear-gradient(to right, #ef4444 0%, #f59e0b 50%, #10b981 100%);
+            height: 6px;
+            border-radius: 3px;
+            outline: none;
+        }
+        .compression-slider::-webkit-slider-thumb {
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 2px solid #3b82f6;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        .format-option {
+            transition: all 0.2s ease;
+            border: 2px solid transparent;
+        }
+        .format-option:hover {
+            border-color: #3b82f6;
+            transform: translateY(-2px);
+        }
+        .format-option.active {
+            border-color: #3b82f6;
+            background-color: #eff6ff;
+        }
+        .progress-bar {
+            transition: width 0.3s ease;
+        }
+        .size-comparison {
+            background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+            border-radius: 12px;
+            padding: 1rem;
+        }
+        .batch-item {
+            border-left: 4px solid #e5e7eb;
+            transition: all 0.2s ease;
+        }
+        .batch-item.processing {
+            border-left-color: #f59e0b;
+            background-color: #fffbeb;
+        }
+        .batch-item.completed {
+            border-left-color: #10b981;
+            background-color: #f0fdf4;
+        }
+        .batch-item.error {
+            border-left-color: #ef4444;
+            background-color: #fef2f2;
+        }
+        .quality-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 6px;
+        }
+        .quality-high { background-color: #10b981; }
+        .quality-medium { background-color: #f59e0b; }
+        .quality-low { background-color: #ef4444; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="bg-white rounded-lg shadow-lg p-6">
+            <div class="flex items-center justify-between mb-6">
+                <div class="flex items-center">
+                    <i class="fas fa-compress-alt text-3xl text-green-500 mr-3"></i>
+                    <h1 class="text-2xl font-bold text-gray-800">图片压缩工具</h1>
+                </div>
+                <button onclick="window.close()" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+
+            <!-- 图片上传区域 -->
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold mb-4">选择图片</h2>
+                <div class="grid md:grid-cols-2 gap-6">
+                    <!-- 拖放上传区 -->
+                    <div>
+                        <div class="drop-zone p-8 text-center" id="dropZone">
+                            <div class="mb-4">
+                                <i class="fas fa-cloud-upload-alt text-4xl text-gray-400"></i>
+                            </div>
+                            <p class="text-gray-600 mb-4">拖拽图片到此处或点击选择</p>
+                            <input type="file" id="imageInput" multiple accept="image/*" class="hidden" onchange="handleFileSelect(event)">
+                            <button onclick="document.getElementById('imageInput').click()" 
+                                    class="px-6 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600">
+                                <i class="fas fa-folder-open mr-2"></i>选择图片
+                            </button>
+                            <p class="text-sm text-gray-500 mt-2">支持 JPG, PNG, WebP, GIF 格式</p>
+                        </div>
+                    </div>
+
+                    <!-- 批量处理 -->
+                    <div>
+                        <div class="border border-gray-300 rounded-lg p-6">
+                            <div class="flex items-center justify-between mb-4">
+                                <h3 class="text-lg font-semibold">批量处理</h3>
+                                <button onclick="selectMultipleFiles()" class="px-3 py-1 bg-purple-500 text-white rounded text-sm hover:bg-purple-600">
+                                    <i class="fas fa-images mr-1"></i>批量选择
+                                </button>
+                            </div>
+                            
+                            <div id="batchList" class="space-y-2 max-h-32 overflow-y-auto mb-4">
+                                <div class="text-gray-500 text-center py-4 text-sm">选择多张图片进行批量处理</div>
+                            </div>
+                            
+                            <div class="flex gap-2">
+                                <button onclick="processBatch()" id="batchProcessBtn" disabled
+                                        class="flex-1 px-4 py-2 bg-green-500 text-white rounded-md hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed">
+                                    <i class="fas fa-play mr-2"></i>批量压缩
+                                </button>
+                                <button onclick="clearBatch()" class="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600">
+                                    <i class="fas fa-trash mr-2"></i>清空
+                                </button>
+                            </div>
+                            
+                            <!-- 批量进度 -->
+                            <div id="batchProgress" class="hidden mt-4">
+                                <div class="w-full bg-gray-200 rounded-full h-2">
+                                    <div id="batchProgressBar" class="progress-bar bg-green-600 h-2 rounded-full" style="width: 0%"></div>
+                                </div>
+                                <div class="text-sm text-gray-600 mt-2 text-center" id="batchProgressText">准备处理...</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 图片预览和设置 -->
+            <div id="imageSection" class="hidden mb-8">
+                <h2 class="text-xl font-semibold mb-4">图片处理</h2>
+                <div class="grid lg:grid-cols-2 gap-6">
+                    <!-- 预览区域 -->
+                    <div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <!-- 原始图片 -->
+                            <div class="text-center">
+                                <h3 class="text-lg font-semibold mb-2 text-gray-700">原始图片</h3>
+                                <div class="border border-gray-300 rounded-lg p-4 bg-gray-50">
+                                    <img id="originalImage" class="image-preview mx-auto" alt="原始图片">
+                                    <div class="mt-2 text-sm text-gray-600">
+                                        <div>大小: <span id="originalSize">-</span></div>
+                                        <div>尺寸: <span id="originalDimensions">-</span></div>
+                                        <div>格式: <span id="originalFormat">-</span></div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- 压缩后图片 -->
+                            <div class="text-center">
+                                <h3 class="text-lg font-semibold mb-2 text-green-700">压缩后</h3>
+                                <div class="border border-gray-300 rounded-lg p-4 bg-green-50">
+                                    <img id="compressedImage" class="image-preview mx-auto" alt="压缩后图片">
+                                    <div class="mt-2 text-sm text-gray-600">
+                                        <div>大小: <span id="compressedSize">-</span></div>
+                                        <div>尺寸: <span id="compressedDimensions">-</span></div>
+                                        <div>压缩率: <span id="compressionRatio">-</span></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 大小对比 -->
+                        <div class="size-comparison mt-4">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-sm font-medium">压缩效果</span>
+                                <span class="text-sm text-gray-600">节省空间: <span id="spaceSaved">-</span></span>
+                            </div>
+                            <div class="flex items-center">
+                                <div class="flex-1 bg-red-200 h-6 rounded-l-md flex items-center justify-center text-xs text-red-800" id="originalBar">
+                                    原始
+                                </div>
+                                <div class="flex-1 bg-green-200 h-6 rounded-r-md flex items-center justify-center text-xs text-green-800" id="compressedBar">
+                                    压缩后
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 压缩设置 -->
+                    <div>
+                        <!-- 输出格式 -->
+                        <div class="mb-6">
+                            <label class="block text-sm font-medium text-gray-700 mb-3">输出格式</label>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div class="format-option p-4 rounded-lg border cursor-pointer active" onclick="selectFormat('jpeg')" data-format="jpeg">
+                                    <div class="text-center">
+                                        <i class="fas fa-file-image text-2xl text-orange-500 mb-2"></i>
+                                        <div class="font-medium">JPEG</div>
+                                        <div class="text-xs text-gray-500">高压缩比</div>
+                                    </div>
+                                </div>
+                                <div class="format-option p-4 rounded-lg border cursor-pointer" onclick="selectFormat('png')" data-format="png">
+                                    <div class="text-center">
+                                        <i class="fas fa-file-image text-2xl text-blue-500 mb-2"></i>
+                                        <div class="font-medium">PNG</div>
+                                        <div class="text-xs text-gray-500">无损压缩</div>
+                                    </div>
+                                </div>
+                                <div class="format-option p-4 rounded-lg border cursor-pointer" onclick="selectFormat('webp')" data-format="webp">
+                                    <div class="text-center">
+                                        <i class="fas fa-file-image text-2xl text-green-500 mb-2"></i>
+                                        <div class="font-medium">WebP</div>
+                                        <div class="text-xs text-gray-500">现代格式</div>
+                                    </div>
+                                </div>
+                                <div class="format-option p-4 rounded-lg border cursor-pointer" onclick="selectFormat('original')" data-format="original">
+                                    <div class="text-center">
+                                        <i class="fas fa-file-image text-2xl text-gray-500 mb-2"></i>
+                                        <div class="font-medium">原格式</div>
+                                        <div class="text-xs text-gray-500">保持不变</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 压缩质量 -->
+                        <div class="mb-6">
+                            <div class="flex items-center justify-between mb-3">
+                                <label class="text-sm font-medium text-gray-700">压缩质量</label>
+                                <div class="flex items-center">
+                                    <span class="quality-indicator" id="qualityIndicator"></span>
+                                    <span id="qualityText" class="text-sm text-gray-600">高质量 (90%)</span>
+                                </div>
+                            </div>
+                            <input type="range" id="qualitySlider" min="10" max="100" value="90" 
+                                   class="compression-slider w-full" oninput="updateQuality()" onchange="compressImage()">
+                            <div class="flex justify-between text-xs text-gray-500 mt-1">
+                                <span>最小文件</span>
+                                <span>平衡</span>
+                                <span>最佳质量</span>
+                            </div>
+                        </div>
+
+                        <!-- 尺寸调整 -->
+                        <div class="mb-6">
+                            <div class="flex items-center justify-between mb-3">
+                                <label class="text-sm font-medium text-gray-700">尺寸调整</label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" id="enableResize" class="mr-2" onchange="toggleResize()">
+                                    <span class="text-sm">启用调整</span>
+                                </label>
+                            </div>
+                            
+                            <div id="resizeOptions" class="hidden space-y-3">
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="text-xs text-gray-600">宽度 (px)</label>
+                                        <input type="number" id="targetWidth" placeholder="自动" 
+                                               class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm" oninput="updateAspectRatio('width')">
+                                    </div>
+                                    <div>
+                                        <label class="text-xs text-gray-600">高度 (px)</label>
+                                        <input type="number" id="targetHeight" placeholder="自动" 
+                                               class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm" oninput="updateAspectRatio('height')">
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-4 text-sm">
+                                    <label class="flex items-center">
+                                        <input type="checkbox" id="maintainAspect" checked class="mr-2">
+                                        <span>保持长宽比</span>
+                                    </label>
+                                    <div class="text-gray-500">
+                                        比例: <span id="aspectRatio">-</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 操作按钮 -->
+                        <div class="space-y-3">
+                            <button onclick="compressImage()" class="w-full px-4 py-3 bg-green-500 text-white rounded-md hover:bg-green-600 font-medium">
+                                <i class="fas fa-compress mr-2"></i>压缩图片
+                            </button>
+                            
+                            <div class="grid grid-cols-2 gap-3">
+                                <button onclick="downloadCompressed()" id="downloadBtn" disabled
+                                        class="px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed">
+                                    <i class="fas fa-download mr-2"></i>下载
+                                </button>
+                                <button onclick="compareImages()" id="compareBtn" disabled
+                                        class="px-4 py-2 bg-purple-500 text-white rounded-md hover:bg-purple-600 disabled:opacity-50 disabled:cursor-not-allowed">
+                                    <i class="fas fa-eye mr-2"></i>对比
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 快速预设 -->
+            <div class="mb-8">
+                <h2 class="text-xl font-semibold mb-4">快速预设</h2>
+                <div class="grid md:grid-cols-4 gap-4">
+                    <button onclick="applyPreset('web')" class="p-4 border border-gray-300 rounded-lg hover:border-blue-500 hover:bg-blue-50 text-left">
+                        <div class="flex items-center mb-2">
+                            <i class="fas fa-globe text-blue-500 mr-2"></i>
+                            <span class="font-medium">网页优化</span>
+                        </div>
+                        <div class="text-sm text-gray-600">JPEG, 质量80%, 适合网页显示</div>
+                    </button>
+                    
+                    <button onclick="applyPreset('social')" class="p-4 border border-gray-300 rounded-lg hover:border-green-500 hover:bg-green-50 text-left">
+                        <div class="flex items-center mb-2">
+                            <i class="fas fa-share-alt text-green-500 mr-2"></i>
+                            <span class="font-medium">社交媒体</span>
+                        </div>
+                        <div class="text-sm text-gray-600">JPEG, 质量70%, 1080x1080</div>
+                    </button>
+                    
+                    <button onclick="applyPreset('email')" class="p-4 border border-gray-300 rounded-lg hover:border-orange-500 hover:bg-orange-50 text-left">
+                        <div class="flex items-center mb-2">
+                            <i class="fas fa-envelope text-orange-500 mr-2"></i>
+                            <span class="font-medium">邮件附件</span>
+                        </div>
+                        <div class="text-sm text-gray-600">JPEG, 质量60%, 最大800px</div>
+                    </button>
+                    
+                    <button onclick="applyPreset('print')" class="p-4 border border-gray-300 rounded-lg hover:border-purple-500 hover:bg-purple-50 text-left">
+                        <div class="flex items-center mb-2">
+                            <i class="fas fa-print text-purple-500 mr-2"></i>
+                            <span class="font-medium">打印质量</span>
+                        </div>
+                        <div class="text-sm text-gray-600">PNG, 无压缩, 原尺寸</div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 压缩历史 -->
+            <div class="mb-8">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-xl font-semibold">压缩历史</h2>
+                    <div class="flex gap-2">
+                        <button onclick="exportHistory()" class="px-3 py-1 bg-blue-500 text-white rounded text-sm hover:bg-blue-600">
+                            <i class="fas fa-download mr-1"></i>导出
+                        </button>
+                        <button onclick="clearHistory()" class="px-3 py-1 bg-red-500 text-white rounded text-sm hover:bg-red-600">
+                            <i class="fas fa-trash mr-1"></i>清空
+                        </button>
+                    </div>
+                </div>
+                <div id="compressionHistory" class="bg-gray-50 rounded-lg p-4 h-48 overflow-y-auto">
+                    <div class="text-gray-500 text-center py-8">暂无压缩记录</div>
+                </div>
+            </div>
+
+            <!-- 使用说明 -->
+            <div class="bg-blue-50 rounded-lg p-6">
+                <h2 class="text-xl font-semibold mb-4 flex items-center">
+                    <i class="fas fa-info-circle mr-2"></i>使用说明
+                </h2>
+                
+                <div class="grid md:grid-cols-2 gap-6 text-sm">
+                    <div>
+                        <h4 class="font-semibold mb-3 text-blue-600">格式建议</h4>
+                        <ul class="space-y-2 text-gray-700">
+                            <li><strong>JPEG:</strong> 适合照片，支持高压缩比</li>
+                            <li><strong>PNG:</strong> 适合图标、截图，支持透明</li>
+                            <li><strong>WebP:</strong> 现代格式，体积小质量高</li>
+                            <li><strong>原格式:</strong> 保持原有格式，仅调整质量</li>
+                        </ul>
+                    </div>
+                    
+                    <div>
+                        <h4 class="font-semibold mb-3 text-green-600">压缩技巧</h4>
+                        <ul class="space-y-2 text-gray-700">
+                            <li>• 网页图片建议质量70-80%</li>
+                            <li>• 社交媒体可适当降低至60-70%</li>
+                            <li>• 适当调整尺寸可大幅减少文件大小</li>
+                            <li>• 批量处理可节省大量时间</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 图片对比模态框 -->
+    <div id="compareModal" class="fixed inset-0 bg-black bg-opacity-75 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg max-w-4xl max-h-full overflow-auto m-4">
+            <div class="p-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-xl font-semibold">图片对比</h3>
+                    <button onclick="closeCompare()" class="text-gray-500 hover:text-gray-700">
+                        <i class="fas fa-times text-xl"></i>
+                    </button>
+                </div>
+                
+                <div class="grid md:grid-cols-2 gap-4">
+                    <div class="text-center">
+                        <h4 class="font-medium mb-2">原始图片</h4>
+                        <img id="compareOriginal" class="max-w-full h-auto rounded" alt="原始图片">
+                    </div>
+                    <div class="text-center">
+                        <h4 class="font-medium mb-2">压缩后图片</h4>
+                        <img id="compareCompressed" class="max-w-full h-auto rounded" alt="压缩后图片">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let originalFile = null;
+        let compressedBlob = null;
+        let compressionHistory = [];
+        let batchFiles = [];
+        let currentFormat = 'jpeg';
+        let originalAspectRatio = 1;
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            setupEventListeners();
+            loadHistory();
+        });
+
+        // 设置事件监听器
+        function setupEventListeners() {
+            const dropZone = document.getElementById('dropZone');
+            
+            // 拖拽事件
+            dropZone.addEventListener('dragover', function(e) {
+                e.preventDefault();
+                dropZone.classList.add('dragover');
+            });
+            
+            dropZone.addEventListener('dragleave', function(e) {
+                e.preventDefault();
+                dropZone.classList.remove('dragover');
+            });
+            
+            dropZone.addEventListener('drop', function(e) {
+                e.preventDefault();
+                dropZone.classList.remove('dragover');
+                handleFileSelect(e);
+            });
+        }
+
+        // 处理文件选择
+        function handleFileSelect(event) {
+            const files = event.target ? event.target.files : event.dataTransfer.files;
+            if (files.length === 0) return;
+
+            if (files.length === 1) {
+                loadSingleImage(files[0]);
+            } else {
+                loadBatchImages(files);
+            }
+        }
+
+        // 加载单张图片
+        function loadSingleImage(file) {
+            if (!file.type.startsWith('image/')) {
+                showNotification('请选择有效的图片文件', 'error');
+                return;
+            }
+
+            originalFile = file;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const originalImage = document.getElementById('originalImage');
+                originalImage.src = e.target.result;
+                originalImage.onload = function() {
+                    // 更新原始图片信息
+                    updateImageInfo('original', file, originalImage.naturalWidth, originalImage.naturalHeight);
+                    
+                    // 计算长宽比
+                    originalAspectRatio = originalImage.naturalWidth / originalImage.naturalHeight;
+                    document.getElementById('aspectRatio').textContent = originalAspectRatio.toFixed(2);
+                    
+                    // 显示图片处理区域
+                    document.getElementById('imageSection').classList.remove('hidden');
+                    
+                    // 自动压缩一次
+                    compressImage();
+                };
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // 批量选择文件
+        function selectMultipleFiles() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.multiple = true;
+            input.accept = 'image/*';
+            input.onchange = function(e) {
+                loadBatchImages(e.target.files);
+            };
+            input.click();
+        }
+
+        // 加载批量图片
+        function loadBatchImages(files) {
+            batchFiles = Array.from(files).filter(file => file.type.startsWith('image/'));
+            
+            if (batchFiles.length === 0) {
+                showNotification('没有找到有效的图片文件', 'error');
+                return;
+            }
+
+            updateBatchList();
+            document.getElementById('batchProcessBtn').disabled = false;
+        }
+
+        // 更新批量列表
+        function updateBatchList() {
+            const batchList = document.getElementById('batchList');
+            
+            if (batchFiles.length === 0) {
+                batchList.innerHTML = '<div class="text-gray-500 text-center py-4 text-sm">选择多张图片进行批量处理</div>';
+                return;
+            }
+
+            const html = batchFiles.map((file, index) => `
+                <div class="batch-item bg-white p-3 rounded-md" data-index="${index}">
+                    <div class="flex items-center justify-between">
+                        <div class="flex-1">
+                            <div class="font-medium text-sm truncate">${file.name}</div>
+                            <div class="text-xs text-gray-500">${formatFileSize(file.size)} • ${file.type}</div>
+                        </div>
+                        <button onclick="removeBatchItem(${index})" class="text-red-500 hover:text-red-700 ml-2">
+                            <i class="fas fa-times text-sm"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+            
+            batchList.innerHTML = html;
+        }
+
+        // 移除批量项目
+        function removeBatchItem(index) {
+            batchFiles.splice(index, 1);
+            updateBatchList();
+            
+            if (batchFiles.length === 0) {
+                document.getElementById('batchProcessBtn').disabled = true;
+            }
+        }
+
+        // 清空批量列表
+        function clearBatch() {
+            batchFiles = [];
+            updateBatchList();
+            document.getElementById('batchProcessBtn').disabled = true;
+            document.getElementById('batchProgress').classList.add('hidden');
+        }
+
+        // 批量处理
+        async function processBatch() {
+            if (batchFiles.length === 0) return;
+
+            const progressDiv = document.getElementById('batchProgress');
+            const progressBar = document.getElementById('batchProgressBar');
+            const progressText = document.getElementById('batchProgressText');
+            
+            progressDiv.classList.remove('hidden');
+            document.getElementById('batchProcessBtn').disabled = true;
+            
+            const quality = document.getElementById('qualitySlider').value / 100;
+            let processed = 0;
+            
+            for (let i = 0; i < batchFiles.length; i++) {
+                const file = batchFiles[i];
+                const batchItem = document.querySelector(`[data-index="${i}"]`);
+                
+                try {
+                    batchItem.classList.add('processing');
+                    progressText.textContent = `正在处理: ${file.name}`;
+                    
+                    const compressedBlob = await compressImageFile(file, quality, currentFormat);
+                    
+                    // 下载压缩后的文件
+                    const link = document.createElement('a');
+                    link.href = URL.createObjectURL(compressedBlob);
+                    link.download = getCompressedFileName(file.name, currentFormat);
+                    link.click();
+                    
+                    URL.revokeObjectURL(link.href);
+                    
+                    batchItem.classList.remove('processing');
+                    batchItem.classList.add('completed');
+                    
+                    // 添加到历史记录
+                    addToHistory(file.name, file.size, compressedBlob.size, currentFormat);
+                    
+                } catch (error) {
+                    batchItem.classList.remove('processing');
+                    batchItem.classList.add('error');
+                    console.error('批量处理错误:', error);
+                }
+                
+                processed++;
+                const progress = (processed / batchFiles.length) * 100;
+                progressBar.style.width = progress + '%';
+            }
+            
+            progressText.textContent = '批量处理完成!';
+            document.getElementById('batchProcessBtn').disabled = false;
+            
+            setTimeout(() => {
+                progressDiv.classList.add('hidden');
+            }, 3000);
+            
+            showNotification('批量压缩完成', 'success');
+        }
+
+        // 压缩单张图片
+        function compressImage() {
+            if (!originalFile) return;
+
+            const quality = document.getElementById('qualitySlider').value / 100;
+            const enableResize = document.getElementById('enableResize').checked;
+            let targetWidth = null;
+            let targetHeight = null;
+            
+            if (enableResize) {
+                targetWidth = document.getElementById('targetWidth').value || null;
+                targetHeight = document.getElementById('targetHeight').value || null;
+            }
+
+            compressImageFile(originalFile, quality, currentFormat, targetWidth, targetHeight)
+                .then(blob => {
+                    compressedBlob = blob;
+                    
+                    // 显示压缩后的图片
+                    const url = URL.createObjectURL(blob);
+                    const compressedImage = document.getElementById('compressedImage');
+                    compressedImage.src = url;
+                    compressedImage.onload = function() {
+                        updateImageInfo('compressed', blob, compressedImage.naturalWidth, compressedImage.naturalHeight);
+                        updateSizeComparison();
+                        enableDownload();
+                    };
+                })
+                .catch(error => {
+                    showNotification('压缩失败: ' + error.message, 'error');
+                });
+        }
+
+        // 压缩图片文件
+        function compressImageFile(file, quality, format, targetWidth = null, targetHeight = null) {
+            return new Promise((resolve, reject) => {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                const img = new Image();
+                
+                img.onload = function() {
+                    let { width, height } = calculateTargetDimensions(
+                        img.width, img.height, targetWidth, targetHeight
+                    );
+                    
+                    canvas.width = width;
+                    canvas.height = height;
+                    
+                    // 绘制图片
+                    ctx.drawImage(img, 0, 0, width, height);
+                    
+                    // 获取输出格式
+                    let outputFormat = format === 'original' ? file.type : `image/${format}`;
+                    if (format === 'jpg') outputFormat = 'image/jpeg';
+                    
+                    // 转换为Blob
+                    canvas.toBlob(resolve, outputFormat, quality);
+                };
+                
+                img.onerror = reject;
+                img.src = URL.createObjectURL(file);
+            });
+        }
+
+        // 计算目标尺寸
+        function calculateTargetDimensions(originalWidth, originalHeight, targetWidth, targetHeight) {
+            let width = originalWidth;
+            let height = originalHeight;
+            
+            if (targetWidth || targetHeight) {
+                const aspectRatio = originalWidth / originalHeight;
+                const maintainAspect = document.getElementById('maintainAspect').checked;
+                
+                if (maintainAspect) {
+                    if (targetWidth && !targetHeight) {
+                        width = parseInt(targetWidth);
+                        height = Math.round(width / aspectRatio);
+                    } else if (targetHeight && !targetWidth) {
+                        height = parseInt(targetHeight);
+                        width = Math.round(height * aspectRatio);
+                    } else if (targetWidth && targetHeight) {
+                        // 选择较小的缩放比例以保持完整图片
+                        const scaleX = parseInt(targetWidth) / originalWidth;
+                        const scaleY = parseInt(targetHeight) / originalHeight;
+                        const scale = Math.min(scaleX, scaleY);
+                        width = Math.round(originalWidth * scale);
+                        height = Math.round(originalHeight * scale);
+                    }
+                } else {
+                    width = targetWidth ? parseInt(targetWidth) : originalWidth;
+                    height = targetHeight ? parseInt(targetHeight) : originalHeight;
+                }
+            }
+            
+            return { width, height };
+        }
+
+        // 更新图片信息
+        function updateImageInfo(type, file, width, height) {
+            const size = file instanceof File ? file.size : file.size || 0;
+            const format = file instanceof File ? file.type : 'image/' + currentFormat;
+            
+            document.getElementById(type + 'Size').textContent = formatFileSize(size);
+            document.getElementById(type + 'Dimensions').textContent = `${width} × ${height}`;
+            
+            if (type === 'original') {
+                document.getElementById('originalFormat').textContent = format.split('/')[1].toUpperCase();
+            } else {
+                const originalSize = originalFile.size;
+                const compressionRatio = ((originalSize - size) / originalSize * 100).toFixed(1);
+                document.getElementById('compressionRatio').textContent = compressionRatio + '%';
+            }
+        }
+
+        // 更新大小对比
+        function updateSizeComparison() {
+            if (!originalFile || !compressedBlob) return;
+            
+            const originalSize = originalFile.size;
+            const compressedSize = compressedBlob.size;
+            const savedSize = originalSize - compressedSize;
+            const savedPercentage = (savedSize / originalSize * 100).toFixed(1);
+            
+            document.getElementById('spaceSaved').textContent = 
+                `${formatFileSize(savedSize)} (${savedPercentage}%)`;
+                
+            // 更新对比条
+            const originalBar = document.getElementById('originalBar');
+            const compressedBar = document.getElementById('compressedBar');
+            
+            if (compressedSize < originalSize) {
+                const ratio = compressedSize / originalSize;
+                originalBar.style.flex = '1';
+                compressedBar.style.flex = ratio.toString();
+            } else {
+                originalBar.style.flex = '1';
+                compressedBar.style.flex = '1';
+            }
+        }
+
+        // 选择输出格式
+        function selectFormat(format) {
+            document.querySelectorAll('.format-option').forEach(option => {
+                option.classList.remove('active');
+            });
+            document.querySelector(`[data-format="${format}"]`).classList.add('active');
+            
+            currentFormat = format;
+            
+            // 根据格式调整质量滑块
+            if (format === 'png') {
+                document.getElementById('qualitySlider').disabled = true;
+                document.getElementById('qualityText').textContent = '无损压缩';
+            } else {
+                document.getElementById('qualitySlider').disabled = false;
+                updateQuality();
+            }
+            
+            // 自动重新压缩
+            if (originalFile) {
+                compressImage();
+            }
+        }
+
+        // 更新质量
+        function updateQuality() {
+            const quality = document.getElementById('qualitySlider').value;
+            const indicator = document.getElementById('qualityIndicator');
+            const text = document.getElementById('qualityText');
+            
+            if (quality >= 80) {
+                indicator.className = 'quality-indicator quality-high';
+                text.textContent = `高质量 (${quality}%)`;
+            } else if (quality >= 60) {
+                indicator.className = 'quality-indicator quality-medium';
+                text.textContent = `中等质量 (${quality}%)`;
+            } else {
+                indicator.className = 'quality-indicator quality-low';
+                text.textContent = `低质量 (${quality}%)`;
+            }
+        }
+
+        // 切换尺寸调整
+        function toggleResize() {
+            const enable = document.getElementById('enableResize').checked;
+            const options = document.getElementById('resizeOptions');
+            
+            if (enable) {
+                options.classList.remove('hidden');
+                // 设置当前尺寸为默认值
+                if (originalFile) {
+                    const img = document.getElementById('originalImage');
+                    document.getElementById('targetWidth').placeholder = img.naturalWidth;
+                    document.getElementById('targetHeight').placeholder = img.naturalHeight;
+                }
+            } else {
+                options.classList.add('hidden');
+                document.getElementById('targetWidth').value = '';
+                document.getElementById('targetHeight').value = '';
+            }
+            
+            if (originalFile) {
+                compressImage();
+            }
+        }
+
+        // 更新长宽比
+        function updateAspectRatio(changed) {
+            if (!document.getElementById('maintainAspect').checked) return;
+            
+            const widthInput = document.getElementById('targetWidth');
+            const heightInput = document.getElementById('targetHeight');
+            
+            if (changed === 'width' && widthInput.value) {
+                const newWidth = parseInt(widthInput.value);
+                const newHeight = Math.round(newWidth / originalAspectRatio);
+                heightInput.value = newHeight;
+            } else if (changed === 'height' && heightInput.value) {
+                const newHeight = parseInt(heightInput.value);
+                const newWidth = Math.round(newHeight * originalAspectRatio);
+                widthInput.value = newWidth;
+            }
+            
+            if (originalFile) {
+                compressImage();
+            }
+        }
+
+        // 应用预设
+        function applyPreset(preset) {
+            const presets = {
+                web: { format: 'jpeg', quality: 80, width: null, height: null },
+                social: { format: 'jpeg', quality: 70, width: 1080, height: 1080 },
+                email: { format: 'jpeg', quality: 60, width: 800, height: null },
+                print: { format: 'png', quality: 100, width: null, height: null }
+            };
+            
+            const config = presets[preset];
+            if (!config) return;
+            
+            // 应用格式
+            selectFormat(config.format);
+            
+            // 应用质量
+            document.getElementById('qualitySlider').value = config.quality;
+            updateQuality();
+            
+            // 应用尺寸
+            if (config.width || config.height) {
+                document.getElementById('enableResize').checked = true;
+                toggleResize();
+                
+                if (config.width) document.getElementById('targetWidth').value = config.width;
+                if (config.height) document.getElementById('targetHeight').value = config.height;
+                
+                updateAspectRatio('width');
+            } else {
+                document.getElementById('enableResize').checked = false;
+                toggleResize();
+            }
+            
+            // 重新压缩
+            if (originalFile) {
+                compressImage();
+            }
+            
+            showNotification(`已应用${preset}预设`, 'success');
+        }
+
+        // 启用下载按钮
+        function enableDownload() {
+            document.getElementById('downloadBtn').disabled = false;
+            document.getElementById('compareBtn').disabled = false;
+        }
+
+        // 下载压缩后的图片
+        function downloadCompressed() {
+            if (!compressedBlob || !originalFile) return;
+            
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(compressedBlob);
+            link.download = getCompressedFileName(originalFile.name, currentFormat);
+            link.click();
+            
+            URL.revokeObjectURL(link.href);
+            
+            // 添加到历史记录
+            addToHistory(originalFile.name, originalFile.size, compressedBlob.size, currentFormat);
+            showNotification('图片已下载', 'success');
+        }
+
+        // 获取压缩后的文件名
+        function getCompressedFileName(originalName, format) {
+            const name = originalName.replace(/\.[^/.]+$/, '');
+            const extension = format === 'original' ? originalName.split('.').pop() : 
+                             format === 'jpeg' ? 'jpg' : format;
+            return `${name}_compressed.${extension}`;
+        }
+
+        // 对比图片
+        function compareImages() {
+            if (!originalFile || !compressedBlob) return;
+            
+            const modal = document.getElementById('compareModal');
+            const originalImg = document.getElementById('compareOriginal');
+            const compressedImg = document.getElementById('compareCompressed');
+            
+            originalImg.src = URL.createObjectURL(originalFile);
+            compressedImg.src = URL.createObjectURL(compressedBlob);
+            
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        // 关闭对比
+        function closeCompare() {
+            const modal = document.getElementById('compareModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // 历史记录相关
+        function addToHistory(filename, originalSize, compressedSize, format) {
+            const historyItem = {
+                filename,
+                originalSize,
+                compressedSize,
+                format,
+                compressionRatio: ((originalSize - compressedSize) / originalSize * 100).toFixed(1),
+                timestamp: Date.now()
+            };
+            
+            compressionHistory.unshift(historyItem);
+            if (compressionHistory.length > 50) {
+                compressionHistory = compressionHistory.slice(0, 50);
+            }
+            
+            updateHistoryDisplay();
+            saveHistory();
+        }
+
+        function updateHistoryDisplay() {
+            const container = document.getElementById('compressionHistory');
+            
+            if (compressionHistory.length === 0) {
+                container.innerHTML = '<div class="text-gray-500 text-center py-8">暂无压缩记录</div>';
+                return;
+            }
+            
+            const html = compressionHistory.slice(0, 20).map(item => `
+                <div class="bg-white p-3 rounded-md mb-2">
+                    <div class="flex justify-between items-center">
+                        <div class="font-medium text-gray-800 truncate">${item.filename}</div>
+                        <div class="text-xs text-gray-500">${new Date(item.timestamp).toLocaleTimeString()}</div>
+                    </div>
+                    <div class="text-sm text-gray-600 mt-1">
+                        ${formatFileSize(item.originalSize)} → ${formatFileSize(item.compressedSize)} 
+                        (${item.format.toUpperCase()}, 压缩${item.compressionRatio}%)
+                    </div>
+                </div>
+            `).join('');
+            
+            container.innerHTML = html;
+        }
+
+        function exportHistory() {
+            if (compressionHistory.length === 0) {
+                showNotification('没有历史记录可导出', 'error');
+                return;
+            }
+            
+            const exportData = {
+                exportTime: new Date().toISOString(),
+                tool: '图片压缩工具',
+                history: compressionHistory
+            };
+            
+            const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'compression_history.json';
+            link.click();
+            
+            URL.revokeObjectURL(link.href);
+            showNotification('历史记录已导出', 'success');
+        }
+
+        function clearHistory() {
+            compressionHistory = [];
+            updateHistoryDisplay();
+            saveHistory();
+            showNotification('历史记录已清空', 'info');
+        }
+
+        function saveHistory() {
+            localStorage.setItem('compressionHistory', JSON.stringify(compressionHistory));
+        }
+
+        function loadHistory() {
+            const saved = localStorage.getItem('compressionHistory');
+            if (saved) {
+                try {
+                    compressionHistory = JSON.parse(saved);
+                    updateHistoryDisplay();
+                } catch (error) {
+                    console.error('加载历史记录失败:', error);
+                }
+            }
+        }
+
+        // 工具函数
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        function showNotification(message, type) {
+            const colors = {
+                success: 'bg-green-500',
+                error: 'bg-red-500',
+                warning: 'bg-yellow-500',
+                info: 'bg-blue-500'
+            };
+            
+            const notification = document.createElement('div');
+            notification.className = `fixed top-4 right-4 ${colors[type]} text-white px-4 py-2 rounded-md shadow-lg z-50 transition-all duration-300`;
+            notification.textContent = message;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.style.opacity = '0';
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+
+        // 初始化质量显示
+        updateQuality();
+        
+        // ESC键关闭模态框
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                closeCompare();
+            }
+        });
+    </script>
+</body>
+</html>

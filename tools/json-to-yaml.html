@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JSON/YAML转换器 - 工具箱</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+    <style>
+        .code-editor {
+            font-family: 'Courier New', 'Monaco', 'Menlo', monospace;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        .yaml-editor {
+            tab-size: 2;
+            font-family: 'Courier New', 'Monaco', 'Menlo', monospace;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        .syntax-highlight {
+            background-color: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 0.375rem;
+            padding: 1rem;
+        }
+        .error-highlight {
+            border-color: #dc3545 !important;
+            background-color: #f8d7da !important;
+        }
+        .success-highlight {
+            border-color: #28a745 !important;
+            background-color: #d4edda !important;
+        }
+        .validation-error {
+            color: #dc3545;
+            font-size: 0.875rem;
+            margin-top: 0.25rem;
+        }
+        .yaml-line-numbers {
+            counter-reset: line;
+        }
+        .yaml-line {
+            counter-increment: line;
+        }
+        .yaml-line::before {
+            content: counter(line);
+            display: inline-block;
+            width: 2em;
+            margin-right: 1em;
+            text-align: right;
+            color: #999;
+            font-size: 0.8em;
+        }
+        .format-tooltip {
+            position: relative;
+        }
+        .format-tooltip:hover::after {
+            content: attr(data-tooltip);
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #333;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            white-space: nowrap;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="bg-white rounded-lg shadow-lg p-6">
+            <div class="flex items-center justify-between mb-6">
+                <div class="flex items-center">
+                    <i class="fas fa-code text-3xl text-green-500 mr-3"></i>
+                    <h1 class="text-2xl font-bold text-gray-800">JSON/YAML转换器</h1>
+                </div>
+                <button onclick="window.close()" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+
+            <!-- 转换控制栏 -->
+            <div class="mb-6 p-4 bg-gray-50 rounded-lg">
+                <div class="flex flex-wrap items-center justify-center gap-4 mb-4">
+                    <button onclick="convertJSONToYAML()" class="px-6 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600">
+                        <i class="fas fa-arrow-right mr-2"></i>JSON → YAML
+                    </button>
+                    <button onclick="convertYAMLToJSON()" class="px-6 py-2 bg-green-500 text-white rounded-md hover:bg-green-600">
+                        <i class="fas fa-arrow-left mr-2"></i>YAML → JSON
+                    </button>
+                    <button onclick="swapContent()" class="px-4 py-2 bg-purple-500 text-white rounded-md hover:bg-purple-600">
+                        <i class="fas fa-exchange-alt mr-2"></i>交换内容
+                    </button>
+                    <button onclick="formatCode()" class="px-4 py-2 bg-yellow-500 text-white rounded-md hover:bg-yellow-600">
+                        <i class="fas fa-magic mr-2"></i>格式化
+                    </button>
+                    <button onclick="clearAll()" class="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600">
+                        <i class="fas fa-trash mr-2"></i>清空
+                    </button>
+                </div>
+                
+                <!-- 转换选项 -->
+                <div class="grid md:grid-cols-3 gap-6">
+                    <div>
+                        <h4 class="font-medium mb-3">JSON选项</h4>
+                        <div class="space-y-2 text-sm">
+                            <div class="flex items-center">
+                                <input type="number" id="jsonIndent" value="2" min="0" max="8"
+                                       class="w-16 px-2 py-1 border border-gray-300 rounded-md mr-2">
+                                <label>缩进空格数</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="sortKeys" class="mr-2">
+                                <label>排序键名</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="escapeUnicode" class="mr-2">
+                                <label>转义Unicode</label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h4 class="font-medium mb-3">YAML选项</h4>
+                        <div class="space-y-2 text-sm">
+                            <div class="flex items-center">
+                                <input type="number" id="yamlIndent" value="2" min="1" max="8"
+                                       class="w-16 px-2 py-1 border border-gray-300 rounded-md mr-2">
+                                <label>缩进空格数</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="quotedStrings" class="mr-2">
+                                <label>强制字符串引号</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="flowStyle" class="mr-2">
+                                <label class="format-tooltip" data-tooltip="使用紧凑的流式风格">流式风格</label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h4 class="font-medium mb-3">验证选项</h4>
+                        <div class="space-y-2 text-sm">
+                            <div class="flex items-center">
+                                <input type="checkbox" id="autoValidate" checked class="mr-2">
+                                <label>自动验证</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="showLineNumbers" class="mr-2">
+                                <label>显示行号</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="preserveComments" checked class="mr-2">
+                                <label class="format-tooltip" data-tooltip="保留YAML注释">保留注释</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 输入输出区域 -->
+            <div class="grid md:grid-cols-2 gap-6">
+                <!-- 输入区域 -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="text-lg font-semibold text-gray-800">输入</h3>
+                        <div class="flex gap-2">
+                            <select id="inputFormat" onchange="updateInputFormat()" class="px-3 py-1 border border-gray-300 rounded-md text-sm">
+                                <option value="json">JSON</option>
+                                <option value="yaml">YAML</option>
+                            </select>
+                            <button onclick="loadSample()" class="px-3 py-1 bg-green-500 text-white rounded text-sm hover:bg-green-600">
+                                <i class="fas fa-file-code mr-1"></i>示例
+                            </button>
+                            <button onclick="validateInput()" class="px-3 py-1 bg-yellow-500 text-white rounded text-sm hover:bg-yellow-600">
+                                <i class="fas fa-check mr-1"></i>验证
+                            </button>
+                            <input type="file" id="inputFile" class="hidden" accept=".json,.yaml,.yml" onchange="loadFile(event)">
+                            <button onclick="document.getElementById('inputFile').click()" class="px-3 py-1 bg-blue-500 text-white rounded text-sm hover:bg-blue-600">
+                                <i class="fas fa-upload mr-1"></i>导入
+                            </button>
+                        </div>
+                    </div>
+                    <div class="relative">
+                        <textarea id="inputContent" 
+                                  class="w-full h-96 p-4 border border-gray-300 rounded-md code-editor resize-none"
+                                  placeholder="输入JSON或YAML内容..."
+                                  spellcheck="false"></textarea>
+                        <div id="inputStatus" class="absolute top-2 right-2 px-2 py-1 rounded text-xs font-medium hidden">
+                        </div>
+                    </div>
+                    <div id="inputError" class="validation-error hidden"></div>
+                    <div class="mt-2 flex justify-between items-center text-sm text-gray-600">
+                        <div id="inputStats">字符数: 0, 行数: 0</div>
+                        <div id="inputSize" class="text-xs">大小: 0 B</div>
+                    </div>
+                </div>
+
+                <!-- 输出区域 -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="text-lg font-semibold text-gray-800">输出</h3>
+                        <div class="flex gap-2">
+                            <select id="outputFormat" class="px-3 py-1 border border-gray-300 rounded-md text-sm">
+                                <option value="yaml">YAML</option>
+                                <option value="json">JSON</option>
+                            </select>
+                            <button onclick="copyOutput()" class="px-3 py-1 bg-green-500 text-white rounded text-sm hover:bg-green-600">
+                                <i class="fas fa-copy mr-1"></i>复制
+                            </button>
+                            <button onclick="downloadOutput()" class="px-3 py-1 bg-purple-500 text-white rounded text-sm hover:bg-purple-600">
+                                <i class="fas fa-download mr-1"></i>下载
+                            </button>
+                            <button onclick="minifyOutput()" class="px-3 py-1 bg-orange-500 text-white rounded text-sm hover:bg-orange-600">
+                                <i class="fas fa-compress mr-1"></i>压缩
+                            </button>
+                        </div>
+                    </div>
+                    <div class="relative">
+                        <textarea id="outputContent" 
+                                  class="w-full h-96 p-4 border border-gray-300 rounded-md code-editor resize-none"
+                                  readonly
+                                  placeholder="转换结果将显示在这里..."
+                                  spellcheck="false"></textarea>
+                        <div id="outputStatus" class="absolute top-2 right-2 px-2 py-1 rounded text-xs font-medium hidden">
+                        </div>
+                    </div>
+                    <div id="outputError" class="validation-error hidden"></div>
+                    <div class="mt-2 flex justify-between items-center text-sm text-gray-600">
+                        <div id="outputStats">字符数: 0, 行数: 0</div>
+                        <div id="outputSize" class="text-xs">大小: 0 B</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 转换历史和快速操作 -->
+            <div class="mt-6 grid md:grid-cols-2 gap-6">
+                <!-- 转换历史 -->
+                <div>
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-semibold text-gray-800">转换历史</h3>
+                        <button onclick="clearHistory()" class="px-3 py-1 bg-red-500 text-white rounded text-sm hover:bg-red-600">
+                            <i class="fas fa-trash mr-1"></i>清空
+                        </button>
+                    </div>
+                    <div id="conversionHistory" class="bg-gray-50 border border-gray-200 rounded-md p-4 h-40 overflow-y-auto">
+                        <div class="text-gray-500 text-center py-4">暂无转换记录</div>
+                    </div>
+                </div>
+                
+                <!-- 数据概览 -->
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">数据概览</h3>
+                    <div id="dataOverview" class="bg-gray-50 border border-gray-200 rounded-md p-4 h-40 overflow-y-auto">
+                        <div class="text-gray-500 text-center py-4">
+                            <i class="fas fa-chart-bar text-2xl mb-2"></i>
+                            <p>输入有效数据后显示结构信息</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 批量转换 -->
+            <div class="mt-6">
+                <h3 class="text-lg font-semibold text-gray-800 mb-4">批量转换</h3>
+                <div class="bg-gray-50 border border-gray-200 rounded-md p-4">
+                    <div class="flex items-center gap-4 mb-4">
+                        <input type="file" id="batchFiles" multiple accept=".json,.yaml,.yml" class="hidden" onchange="handleBatchFiles(event)">
+                        <button onclick="document.getElementById('batchFiles').click()" class="px-4 py-2 bg-indigo-500 text-white rounded hover:bg-indigo-600">
+                            <i class="fas fa-upload mr-2"></i>选择多个文件
+                        </button>
+                        <select id="batchOutputFormat" class="px-3 py-1 border border-gray-300 rounded-md">
+                            <option value="yaml">转换为YAML</option>
+                            <option value="json">转换为JSON</option>
+                        </select>
+                        <button onclick="startBatchConversion()" class="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600">
+                            <i class="fas fa-play mr-2"></i>开始批量转换
+                        </button>
+                    </div>
+                    <div id="batchProgress" class="hidden">
+                        <div class="w-full bg-gray-200 rounded-full h-2 mb-2">
+                            <div id="progressBar" class="bg-blue-600 h-2 rounded-full" style="width: 0%"></div>
+                        </div>
+                        <div id="progressText" class="text-sm text-gray-600">准备开始...</div>
+                    </div>
+                    <div id="batchResults" class="mt-4 space-y-2 max-h-32 overflow-y-auto"></div>
+                </div>
+            </div>
+
+            <!-- 使用说明 -->
+            <div class="mt-8 p-4 bg-green-50 rounded-lg">
+                <h3 class="text-lg font-semibold mb-3">使用说明</h3>
+                <div class="text-sm text-gray-700 space-y-2">
+                    <div class="grid md:grid-cols-2 gap-6">
+                        <div>
+                            <p><strong>JSON格式特点:</strong></p>
+                            <ul class="list-disc list-inside ml-4 space-y-1">
+                                <li>严格的语法规则，键名必须用双引号</li>
+                                <li>不支持注释</li>
+                                <li>数据类型：字符串、数字、布尔、null、对象、数组</li>
+                                <li>适合API数据交换和配置存储</li>
+                            </ul>
+                        </div>
+                        <div>
+                            <p><strong>YAML格式特点:</strong></p>
+                            <ul class="list-disc list-inside ml-4 space-y-1">
+                                <li>人类友好的数据序列化格式</li>
+                                <li>支持注释和多行字符串</li>
+                                <li>使用缩进表示层级结构</li>
+                                <li>适合配置文件和文档编写</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <p class="mt-4"><strong>支持功能:</strong> 双向转换、批量处理、语法验证、格式化美化、自定义选项配置</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let conversionHistory = [];
+        let batchFiles = [];
+
+        // 监听输入变化
+        document.getElementById('inputContent').addEventListener('input', function() {
+            updateInputStats();
+            if (document.getElementById('autoValidate').checked) {
+                setTimeout(validateInput, 500); // 延迟验证
+            }
+        });
+
+        // JSON转YAML
+        function convertJSONToYAML() {
+            const input = document.getElementById('inputContent').value.trim();
+            if (!input) {
+                showStatus('请输入JSON内容', 'error');
+                return;
+            }
+
+            try {
+                const jsonData = JSON.parse(input);
+                const options = {
+                    indent: parseInt(document.getElementById('yamlIndent').value) || 2,
+                    quotedStrings: document.getElementById('quotedStrings').checked,
+                    flowStyle: document.getElementById('flowStyle').checked
+                };
+
+                const yamlResult = jsonToYAML(jsonData, options);
+                document.getElementById('outputContent').value = yamlResult;
+                document.getElementById('outputFormat').value = 'yaml';
+                
+                updateOutputStats();
+                showStatus('JSON转YAML成功', 'success');
+                addToHistory('JSON → YAML', '成功');
+                analyzeData(jsonData, 'json');
+
+            } catch (error) {
+                showStatus('JSON解析失败: ' + error.message, 'error');
+                addToHistory('JSON → YAML', '失败: ' + error.message);
+                showInputError(error.message);
+            }
+        }
+
+        // YAML转JSON
+        function convertYAMLToJSON() {
+            const input = document.getElementById('inputContent').value.trim();
+            if (!input) {
+                showStatus('请输入YAML内容', 'error');
+                return;
+            }
+
+            try {
+                const yamlData = parseYAML(input);
+                const options = {
+                    indent: parseInt(document.getElementById('jsonIndent').value) || 2,
+                    sortKeys: document.getElementById('sortKeys').checked,
+                    escapeUnicode: document.getElementById('escapeUnicode').checked
+                };
+
+                const jsonResult = yamlToJSON(yamlData, options);
+                document.getElementById('outputContent').value = jsonResult;
+                document.getElementById('outputFormat').value = 'json';
+                
+                updateOutputStats();
+                showStatus('YAML转JSON成功', 'success');
+                addToHistory('YAML → JSON', '成功');
+                analyzeData(yamlData, 'yaml');
+
+            } catch (error) {
+                showStatus('YAML解析失败: ' + error.message, 'error');
+                addToHistory('YAML → JSON', '失败: ' + error.message);
+                showInputError(error.message);
+            }
+        }
+
+        // JSON转YAML核心函数
+        function jsonToYAML(obj, options, depth = 0) {
+            const indent = ' '.repeat(options.indent * depth);
+            
+            if (options.flowStyle) {
+                return JSON.stringify(obj);
+            }
+            
+            if (Array.isArray(obj)) {
+                if (obj.length === 0) return '[]';
+                return obj.map(item => {
+                    const yamlValue = jsonToYAML(item, options, depth + 1);
+                    if (typeof item === 'object' && item !== null && !Array.isArray(item)) {
+                        return `${indent}- ${yamlValue.split('\n').join('\n' + indent + '  ')}`;
+                    }
+                    return `${indent}- ${yamlValue}`;
+                }).join('\n');
+            }
+            
+            if (typeof obj === 'object' && obj !== null) {
+                if (Object.keys(obj).length === 0) return '{}';
+                return Object.entries(obj).map(([key, value]) => {
+                    const safeKey = /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(key) ? key : `"${key}"`;
+                    const yamlValue = jsonToYAML(value, options, depth + 1);
+                    
+                    if (typeof value === 'object' && value !== null) {
+                        if (Array.isArray(value)) {
+                            if (value.length === 0) {
+                                return `${indent}${safeKey}: []`;
+                            }
+                            return `${indent}${safeKey}:\n${yamlValue}`;
+                        } else {
+                            if (Object.keys(value).length === 0) {
+                                return `${indent}${safeKey}: {}`;
+                            }
+                            return `${indent}${safeKey}:\n${yamlValue.split('\n').map(line => 
+                                line ? ' '.repeat(options.indent) + line : line).join('\n')}`;
+                        }
+                    } else {
+                        return `${indent}${safeKey}: ${yamlValue}`;
+                    }
+                }).join('\n');
+            }
+            
+            // 处理基本类型
+            if (typeof obj === 'string') {
+                if (options.quotedStrings || obj.includes('\n') || obj.includes(':') || obj.includes('-')) {
+                    return `"${obj.replace(/"/g, '\\"')}"`;
+                }
+                return obj;
+            } else if (typeof obj === 'boolean') {
+                return obj ? 'true' : 'false';
+            } else if (obj === null) {
+                return 'null';
+            } else {
+                return String(obj);
+            }
+        }
+
+        // 简单的YAML解析器
+        function parseYAML(yamlString) {
+            // 这是一个简化的YAML解析器，用于演示
+            // 实际项目中建议使用成熟的库如js-yaml
+            
+            const lines = yamlString.split('\n');
+            const result = {};
+            const stack = [{ obj: result, indent: -1 }];
+            
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i];
+                const trimmed = line.trim();
+                
+                if (!trimmed || trimmed.startsWith('#')) continue;
+                
+                const indent = line.length - line.trimStart().length;
+                const colonIndex = trimmed.indexOf(':');
+                
+                if (colonIndex === -1) continue;
+                
+                const key = trimmed.substring(0, colonIndex).trim();
+                const value = trimmed.substring(colonIndex + 1).trim();
+                
+                // 调整栈
+                while (stack.length > 1 && stack[stack.length - 1].indent >= indent) {
+                    stack.pop();
+                }
+                
+                const parent = stack[stack.length - 1].obj;
+                
+                if (value === '') {
+                    // 可能是对象或数组
+                    const newObj = {};
+                    parent[key] = newObj;
+                    stack.push({ obj: newObj, indent });
+                } else if (value.startsWith('[') && value.endsWith(']')) {
+                    // 数组
+                    try {
+                        parent[key] = JSON.parse(value);
+                    } catch {
+                        parent[key] = value;
+                    }
+                } else if (value.startsWith('{') && value.endsWith('}')) {
+                    // 对象
+                    try {
+                        parent[key] = JSON.parse(value);
+                    } catch {
+                        parent[key] = value;
+                    }
+                } else {
+                    // 普通值
+                    parent[key] = parseYAMLValue(value);
+                }
+            }
+            
+            return result;
+        }
+
+        // 解析YAML值
+        function parseYAMLValue(value) {
+            if (value === 'true') return true;
+            if (value === 'false') return false;
+            if (value === 'null' || value === '~') return null;
+            if (value.startsWith('"') && value.endsWith('"')) {
+                return value.slice(1, -1).replace(/\\"/g, '"');
+            }
+            if (value.startsWith("'") && value.endsWith("'")) {
+                return value.slice(1, -1).replace(/''/g, "'");
+            }
+            if (/^\d+$/.test(value)) return parseInt(value, 10);
+            if (/^\d*\.\d+$/.test(value)) return parseFloat(value);
+            return value;
+        }
+
+        // YAML转JSON
+        function yamlToJSON(obj, options) {
+            if (options.sortKeys && typeof obj === 'object' && obj !== null && !Array.isArray(obj)) {
+                const sorted = {};
+                Object.keys(obj).sort().forEach(key => {
+                    sorted[key] = obj[key];
+                });
+                obj = sorted;
+            }
+            
+            return JSON.stringify(obj, null, options.indent);
+        }
+
+        // 验证输入
+        function validateInput() {
+            const input = document.getElementById('inputContent').value.trim();
+            const format = document.getElementById('inputFormat').value;
+            
+            clearErrors();
+            
+            if (!input) {
+                showInputError('请输入内容');
+                return false;
+            }
+
+            try {
+                if (format === 'json') {
+                    JSON.parse(input);
+                    showStatus('JSON格式有效', 'success');
+                } else {
+                    parseYAML(input);
+                    showStatus('YAML格式有效', 'success');
+                }
+                return true;
+            } catch (error) {
+                const errorMsg = `${format.toUpperCase()}格式错误: ${error.message}`;
+                showInputError(errorMsg);
+                showStatus(errorMsg, 'error');
+                return false;
+            }
+        }
+
+        // 格式化代码
+        function formatCode() {
+            const input = document.getElementById('inputContent').value.trim();
+            const format = document.getElementById('inputFormat').value;
+            
+            if (!input) return;
+            
+            try {
+                if (format === 'json') {
+                    const parsed = JSON.parse(input);
+                    const indent = parseInt(document.getElementById('jsonIndent').value) || 2;
+                    document.getElementById('inputContent').value = JSON.stringify(parsed, null, indent);
+                } else {
+                    // YAML格式化（简化版）
+                    const parsed = parseYAML(input);
+                    const yamlOptions = {
+                        indent: parseInt(document.getElementById('yamlIndent').value) || 2,
+                        quotedStrings: document.getElementById('quotedStrings').checked,
+                        flowStyle: false
+                    };
+                    document.getElementById('inputContent').value = jsonToYAML(parsed, yamlOptions);
+                }
+                updateInputStats();
+                showStatus('格式化完成', 'success');
+            } catch (error) {
+                showStatus('格式化失败: ' + error.message, 'error');
+            }
+        }
+
+        // 压缩输出
+        function minifyOutput() {
+            const output = document.getElementById('outputContent').value;
+            const format = document.getElementById('outputFormat').value;
+            
+            if (!output) return;
+            
+            try {
+                if (format === 'json') {
+                    const parsed = JSON.parse(output);
+                    document.getElementById('outputContent').value = JSON.stringify(parsed);
+                } else {
+                    // YAML压缩（移除多余空行和注释）
+                    const lines = output.split('\n');
+                    const minified = lines
+                        .filter(line => line.trim() && !line.trim().startsWith('#'))
+                        .map(line => line.replace(/^\s+/, match => ' '.repeat(Math.floor(match.length / 2))))
+                        .join('\n');
+                    document.getElementById('outputContent').value = minified;
+                }
+                updateOutputStats();
+                showStatus('压缩完成', 'success');
+            } catch (error) {
+                showStatus('压缩失败: ' + error.message, 'error');
+            }
+        }
+
+        // 加载示例
+        function loadSample() {
+            const format = document.getElementById('inputFormat').value;
+            
+            if (format === 'json') {
+                const sampleJSON = {
+                    "name": "开发者工具箱",
+                    "version": "1.0.0",
+                    "description": "一个功能丰富的开发工具集合",
+                    "author": {
+                        "name": "Claude",
+                        "email": "noreply@anthropic.com"
+                    },
+                    "tools": [
+                        {
+                            "name": "JSON/YAML转换器",
+                            "category": "数据转换",
+                            "features": ["双向转换", "语法验证", "批量处理"],
+                            "active": true
+                        },
+                        {
+                            "name": "代码格式化",
+                            "category": "代码工具",
+                            "features": ["美化代码", "压缩代码", "语法高亮"],
+                            "active": true
+                        }
+                    ],
+                    "config": {
+                        "theme": "light",
+                        "autoSave": true,
+                        "maxFileSize": "10MB"
+                    }
+                };
+                document.getElementById('inputContent').value = JSON.stringify(sampleJSON, null, 2);
+            } else {
+                const sampleYAML = `# 开发者工具箱配置文件
+name: 开发者工具箱
+version: 1.0.0
+description: 一个功能丰富的开发工具集合
+
+# 作者信息
+author:
+  name: Claude
+  email: noreply@anthropic.com
+  role: AI Assistant
+
+# 工具列表
+tools:
+  - name: JSON/YAML转换器
+    category: 数据转换
+    features:
+      - 双向转换
+      - 语法验证
+      - 批量处理
+    active: true
+    
+  - name: 代码格式化
+    category: 代码工具
+    features:
+      - 美化代码
+      - 压缩代码
+      - 语法高亮
+    active: true
+
+# 配置选项
+config:
+  theme: light
+  autoSave: true
+  maxFileSize: 10MB
+  features:
+    darkMode: false
+    notifications: true
+    autoBackup: true`;
+                
+                document.getElementById('inputContent').value = sampleYAML;
+            }
+            
+            updateInputStats();
+            showStatus('示例数据已加载', 'success');
+        }
+
+        // 文件操作
+        function loadFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                document.getElementById('inputContent').value = e.target.result;
+                updateInputStats();
+                
+                // 自动检测格式
+                const extension = file.name.split('.').pop().toLowerCase();
+                if (extension === 'json') {
+                    document.getElementById('inputFormat').value = 'json';
+                } else if (extension === 'yaml' || extension === 'yml') {
+                    document.getElementById('inputFormat').value = 'yaml';
+                }
+                
+                showStatus('文件导入成功', 'success');
+                addToHistory('文件导入', file.name);
+            };
+            reader.readAsText(file);
+        }
+
+        // 复制输出
+        function copyOutput() {
+            const output = document.getElementById('outputContent').value;
+            if (!output) {
+                showStatus('没有内容可复制', 'error');
+                return;
+            }
+
+            navigator.clipboard.writeText(output).then(() => {
+                showStatus('已复制到剪贴板', 'success');
+            }).catch(() => {
+                showStatus('复制失败', 'error');
+            });
+        }
+
+        // 下载输出
+        function downloadOutput() {
+            const output = document.getElementById('outputContent').value;
+            const format = document.getElementById('outputFormat').value;
+            
+            if (!output) {
+                showStatus('没有内容可下载', 'error');
+                return;
+            }
+
+            const blob = new Blob([output], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `converted.${format}`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showStatus('文件下载完成', 'success');
+        }
+
+        // 交换内容
+        function swapContent() {
+            const input = document.getElementById('inputContent').value;
+            const output = document.getElementById('outputContent').value;
+            
+            if (!output) {
+                showStatus('没有输出内容可交换', 'error');
+                return;
+            }
+
+            document.getElementById('inputContent').value = output;
+            document.getElementById('outputContent').value = input;
+            
+            // 交换格式
+            const inputFormat = document.getElementById('inputFormat').value;
+            const outputFormat = document.getElementById('outputFormat').value;
+            document.getElementById('inputFormat').value = outputFormat;
+            document.getElementById('outputFormat').value = inputFormat;
+            
+            updateInputStats();
+            updateOutputStats();
+            showStatus('内容已交换', 'success');
+        }
+
+        // 清空所有
+        function clearAll() {
+            document.getElementById('inputContent').value = '';
+            document.getElementById('outputContent').value = '';
+            updateInputStats();
+            updateOutputStats();
+            clearErrors();
+            clearStatus();
+            
+            // 清空数据概览
+            document.getElementById('dataOverview').innerHTML = `
+                <div class="text-gray-500 text-center py-4">
+                    <i class="fas fa-chart-bar text-2xl mb-2"></i>
+                    <p>输入有效数据后显示结构信息</p>
+                </div>
+            `;
+        }
+
+        // 统计更新
+        function updateInputStats() {
+            const content = document.getElementById('inputContent').value;
+            const lines = content ? content.split('\n').length : 0;
+            const chars = content.length;
+            const size = new Blob([content]).size;
+            
+            document.getElementById('inputStats').textContent = `字符数: ${chars}, 行数: ${lines}`;
+            document.getElementById('inputSize').textContent = `大小: ${formatFileSize(size)}`;
+        }
+
+        function updateOutputStats() {
+            const content = document.getElementById('outputContent').value;
+            const lines = content ? content.split('\n').length : 0;
+            const chars = content.length;
+            const size = new Blob([content]).size;
+            
+            document.getElementById('outputStats').textContent = `字符数: ${chars}, 行数: ${lines}`;
+            document.getElementById('outputSize').textContent = `大小: ${formatFileSize(size)}`;
+        }
+
+        // 状态显示
+        function showStatus(message, type) {
+            const statusEl = document.getElementById('outputStatus');
+            statusEl.textContent = message;
+            statusEl.className = `absolute top-2 right-2 px-2 py-1 rounded text-xs font-medium ${
+                type === 'success' ? 'bg-green-200 text-green-800' :
+                type === 'error' ? 'bg-red-200 text-red-800' :
+                'bg-yellow-200 text-yellow-800'
+            }`;
+            statusEl.classList.remove('hidden');
+            
+            setTimeout(() => {
+                statusEl.classList.add('hidden');
+            }, 3000);
+        }
+
+        function clearStatus() {
+            document.getElementById('outputStatus').classList.add('hidden');
+        }
+
+        // 错误显示
+        function showInputError(message) {
+            const errorEl = document.getElementById('inputError');
+            errorEl.textContent = message;
+            errorEl.classList.remove('hidden');
+            document.getElementById('inputContent').classList.add('error-highlight');
+        }
+
+        function clearErrors() {
+            document.getElementById('inputError').classList.add('hidden');
+            document.getElementById('outputError').classList.add('hidden');
+            document.getElementById('inputContent').classList.remove('error-highlight');
+            document.getElementById('outputContent').classList.remove('error-highlight');
+        }
+
+        // 历史记录
+        function addToHistory(operation, result) {
+            const historyItem = {
+                operation,
+                result,
+                timestamp: new Date().toLocaleString('zh-CN')
+            };
+            
+            conversionHistory.unshift(historyItem);
+            if (conversionHistory.length > 10) {
+                conversionHistory = conversionHistory.slice(0, 10);
+            }
+            
+            updateHistoryDisplay();
+        }
+
+        function updateHistoryDisplay() {
+            const container = document.getElementById('conversionHistory');
+            
+            if (conversionHistory.length === 0) {
+                container.innerHTML = '<div class="text-gray-500 text-center py-4">暂无转换记录</div>';
+                return;
+            }
+            
+            let html = '';
+            conversionHistory.forEach(item => {
+                const isSuccess = item.result === '成功' || !item.result.includes('失败');
+                html += `
+                    <div class="flex justify-between items-center py-2 border-b border-gray-200 last:border-b-0">
+                        <div class="flex-1">
+                            <div class="font-medium text-sm">${item.operation}</div>
+                            <div class="text-xs ${isSuccess ? 'text-green-600' : 'text-red-600'}">${item.result}</div>
+                        </div>
+                        <div class="text-xs text-gray-500">${item.timestamp.split(' ')[1]}</div>
+                    </div>
+                `;
+            });
+            
+            container.innerHTML = html;
+        }
+
+        function clearHistory() {
+            conversionHistory = [];
+            updateHistoryDisplay();
+        }
+
+        // 数据分析
+        function analyzeData(data, format) {
+            const overview = document.getElementById('dataOverview');
+            
+            try {
+                const stats = getDataStats(data);
+                
+                let html = `
+                    <div class="space-y-2 text-sm">
+                        <div class="flex justify-between">
+                            <span>数据类型:</span>
+                            <span class="font-medium">${format.toUpperCase()}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>对象数量:</span>
+                            <span class="font-medium">${stats.objects}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>数组数量:</span>
+                            <span class="font-medium">${stats.arrays}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>属性总数:</span>
+                            <span class="font-medium">${stats.properties}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>最大深度:</span>
+                            <span class="font-medium">${stats.maxDepth}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>字符串数:</span>
+                            <span class="font-medium">${stats.strings}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>数字数:</span>
+                            <span class="font-medium">${stats.numbers}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span>布尔值数:</span>
+                            <span class="font-medium">${stats.booleans}</span>
+                        </div>
+                    </div>
+                `;
+                
+                overview.innerHTML = html;
+            } catch (error) {
+                overview.innerHTML = `<div class="text-red-500">分析失败: ${error.message}</div>`;
+            }
+        }
+
+        // 获取数据统计
+        function getDataStats(data, depth = 0) {
+            const stats = {
+                objects: 0,
+                arrays: 0,
+                properties: 0,
+                strings: 0,
+                numbers: 0,
+                booleans: 0,
+                nulls: 0,
+                maxDepth: depth
+            };
+            
+            if (Array.isArray(data)) {
+                stats.arrays++;
+                data.forEach(item => {
+                    const childStats = getDataStats(item, depth + 1);
+                    Object.keys(childStats).forEach(key => {
+                        if (key === 'maxDepth') {
+                            stats.maxDepth = Math.max(stats.maxDepth, childStats.maxDepth);
+                        } else {
+                            stats[key] += childStats[key];
+                        }
+                    });
+                });
+            } else if (typeof data === 'object' && data !== null) {
+                stats.objects++;
+                stats.properties += Object.keys(data).length;
+                Object.values(data).forEach(value => {
+                    const childStats = getDataStats(value, depth + 1);
+                    Object.keys(childStats).forEach(key => {
+                        if (key === 'maxDepth') {
+                            stats.maxDepth = Math.max(stats.maxDepth, childStats.maxDepth);
+                        } else {
+                            stats[key] += childStats[key];
+                        }
+                    });
+                });
+            } else if (typeof data === 'string') {
+                stats.strings++;
+            } else if (typeof data === 'number') {
+                stats.numbers++;
+            } else if (typeof data === 'boolean') {
+                stats.booleans++;
+            } else if (data === null) {
+                stats.nulls++;
+            }
+            
+            return stats;
+        }
+
+        // 批量转换
+        function handleBatchFiles(event) {
+            batchFiles = Array.from(event.target.files);
+            if (batchFiles.length > 0) {
+                showStatus(`已选择 ${batchFiles.length} 个文件`, 'success');
+            }
+        }
+
+        function startBatchConversion() {
+            if (batchFiles.length === 0) {
+                showStatus('请先选择文件', 'error');
+                return;
+            }
+
+            const outputFormat = document.getElementById('batchOutputFormat').value;
+            const progressEl = document.getElementById('batchProgress');
+            const progressBar = document.getElementById('progressBar');
+            const progressText = document.getElementById('progressText');
+            const resultsEl = document.getElementById('batchResults');
+            
+            progressEl.classList.remove('hidden');
+            resultsEl.innerHTML = '';
+            
+            let processed = 0;
+            const total = batchFiles.length;
+            
+            batchFiles.forEach((file, index) => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const content = e.target.result;
+                        const inputFormat = file.name.endsWith('.json') ? 'json' : 'yaml';
+                        
+                        let convertedContent;
+                        if (inputFormat === 'json' && outputFormat === 'yaml') {
+                            const jsonData = JSON.parse(content);
+                            convertedContent = jsonToYAML(jsonData, { indent: 2 });
+                        } else if (inputFormat === 'yaml' && outputFormat === 'json') {
+                            const yamlData = parseYAML(content);
+                            convertedContent = JSON.stringify(yamlData, null, 2);
+                        } else {
+                            throw new Error('不支持的转换格式');
+                        }
+                        
+                        // 下载转换后的文件
+                        const blob = new Blob([convertedContent], { type: 'text/plain' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = file.name.replace(/\.[^.]+$/, `.${outputFormat}`);
+                        a.click();
+                        URL.revokeObjectURL(url);
+                        
+                        // 添加成功结果
+                        const resultEl = document.createElement('div');
+                        resultEl.className = 'text-green-600 text-sm';
+                        resultEl.textContent = `✓ ${file.name} 转换成功`;
+                        resultsEl.appendChild(resultEl);
+                        
+                    } catch (error) {
+                        // 添加失败结果
+                        const resultEl = document.createElement('div');
+                        resultEl.className = 'text-red-600 text-sm';
+                        resultEl.textContent = `✗ ${file.name} 转换失败: ${error.message}`;
+                        resultsEl.appendChild(resultEl);
+                    }
+                    
+                    processed++;
+                    const progress = (processed / total) * 100;
+                    progressBar.style.width = progress + '%';
+                    progressText.textContent = `${processed}/${total} 文件已处理`;
+                    
+                    if (processed === total) {
+                        setTimeout(() => {
+                            progressEl.classList.add('hidden');
+                            showStatus('批量转换完成', 'success');
+                        }, 1000);
+                    }
+                };
+                reader.readAsText(file);
+            });
+        }
+
+        // 工具函数
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        function updateInputFormat() {
+            // 当输入格式改变时，更新输出格式为相反格式
+            const inputFormat = document.getElementById('inputFormat').value;
+            document.getElementById('outputFormat').value = inputFormat === 'json' ? 'yaml' : 'json';
+        }
+
+        // 初始化
+        updateInputStats();
+        updateOutputStats();
+    </script>
+</body>
+</html>

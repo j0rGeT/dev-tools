@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MD5哈希工具</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="flex items-center mb-8">
+            <button onclick="window.close()" class="mr-4 text-gray-600 hover:text-gray-800">
+                <i class="fas fa-arrow-left text-xl"></i>
+            </button>
+            <h1 class="text-3xl font-bold text-gray-800">MD5哈希工具</h1>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- 文本哈希 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold text-gray-800">文本哈希</h2>
+                    <div class="flex space-x-2">
+                        <button onclick="clearTextInput()" class="text-sm px-3 py-1 text-red-600 border border-red-600 rounded hover:bg-red-50">
+                            清空
+                        </button>
+                        <button onclick="loadSampleText()" class="text-sm px-3 py-1 text-blue-600 border border-blue-600 rounded hover:bg-blue-50">
+                            示例
+                        </button>
+                    </div>
+                </div>
+                
+                <textarea id="textInput" 
+                          placeholder="输入要计算MD5的文本..."
+                          class="w-full h-32 p-4 border border-gray-300 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          oninput="calculateTextHash()"></textarea>
+                
+                <div class="mt-4 space-y-3">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">MD5哈希值</label>
+                        <div class="flex">
+                            <input type="text" id="md5Output" readonly
+                                   class="flex-1 px-3 py-2 border border-gray-300 rounded-l-md bg-gray-50 font-mono text-sm">
+                            <button onclick="copyHash('md5Output')" class="px-3 py-2 bg-blue-500 text-white rounded-r-md hover:bg-blue-600">
+                                <i class="fas fa-copy"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">SHA1哈希值</label>
+                        <div class="flex">
+                            <input type="text" id="sha1Output" readonly
+                                   class="flex-1 px-3 py-2 border border-gray-300 rounded-l-md bg-gray-50 font-mono text-sm">
+                            <button onclick="copyHash('sha1Output')" class="px-3 py-2 bg-green-500 text-white rounded-r-md hover:bg-green-600">
+                                <i class="fas fa-copy"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">SHA256哈希值</label>
+                        <div class="flex">
+                            <input type="text" id="sha256Output" readonly
+                                   class="flex-1 px-3 py-2 border border-gray-300 rounded-l-md bg-gray-50 font-mono text-sm">
+                            <button onclick="copyHash('sha256Output')" class="px-3 py-2 bg-purple-500 text-white rounded-r-md hover:bg-purple-600">
+                                <i class="fas fa-copy"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-4 text-sm text-gray-600">
+                    字符数: <span id="charCount">0</span> | 字节数: <span id="byteCount">0</span>
+                </div>
+            </div>
+
+            <!-- 文件哈希 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h2 class="text-xl font-semibold mb-4 text-gray-800">文件哈希</h2>
+                
+                <div class="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center cursor-pointer hover:border-blue-400" 
+                     onclick="document.getElementById('fileInput').click()">
+                    <i class="fas fa-cloud-upload-alt text-4xl text-gray-400 mb-4"></i>
+                    <p class="text-gray-600 mb-2">点击选择文件或拖拽文件到这里</p>
+                    <p class="text-sm text-gray-400">支持任意格式文件</p>
+                    <input type="file" id="fileInput" class="hidden" onchange="handleFileSelect(event)">
+                </div>
+                
+                <div id="fileInfo" class="hidden mt-4">
+                    <div class="p-4 bg-blue-50 rounded-lg mb-4">
+                        <div class="font-medium text-blue-800" id="fileName"></div>
+                        <div class="text-sm text-blue-600" id="fileDetails"></div>
+                    </div>
+                    
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">文件MD5</label>
+                            <div class="flex">
+                                <input type="text" id="fileMd5Output" readonly
+                                       class="flex-1 px-3 py-2 border border-gray-300 rounded-l-md bg-gray-50 font-mono text-sm">
+                                <button onclick="copyHash('fileMd5Output')" class="px-3 py-2 bg-blue-500 text-white rounded-r-md hover:bg-blue-600">
+                                    <i class="fas fa-copy"></i>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">文件SHA1</label>
+                            <div class="flex">
+                                <input type="text" id="fileSha1Output" readonly
+                                       class="flex-1 px-3 py-2 border border-gray-300 rounded-l-md bg-gray-50 font-mono text-sm">
+                                <button onclick="copyHash('fileSha1Output')" class="px-3 py-2 bg-green-500 text-white rounded-r-md hover:bg-green-600">
+                                    <i class="fas fa-copy"></i>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">文件SHA256</label>
+                            <div class="flex">
+                                <input type="text" id="fileSha256Output" readonly
+                                       class="flex-1 px-3 py-2 border border-gray-300 rounded-l-md bg-gray-50 font-mono text-sm">
+                                <button onclick="copyHash('fileSha256Output')" class="px-3 py-2 bg-purple-500 text-white rounded-r-md hover:bg-purple-600">
+                                    <i class="fas fa-copy"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div id="fileProgress" class="hidden mt-4">
+                        <div class="w-full bg-gray-200 rounded-full h-2">
+                            <div id="progressBar" class="bg-blue-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                        <div class="text-sm text-gray-600 mt-1 text-center">计算中...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 哈希验证和工具 -->
+        <div class="mt-8 grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- 哈希验证 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">哈希验证</h3>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">原始哈希值</label>
+                        <input type="text" id="originalHash" placeholder="输入已知的哈希值"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md font-mono text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">新计算哈希值</label>
+                        <input type="text" id="newHash" placeholder="输入新计算的哈希值"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md font-mono text-sm focus:outline-none focus:ring-2 focus:ring-green-500">
+                    </div>
+                    <button onclick="verifyHash()" class="w-full px-4 py-2 bg-yellow-500 text-white rounded hover:bg-yellow-600">
+                        验证哈希值
+                    </button>
+                    <div id="verificationResult" class="text-center"></div>
+                </div>
+            </div>
+
+            <!-- 批量处理 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">批量处理</h3>
+                <textarea id="batchInput" placeholder="每行一个文本进行批量MD5计算..."
+                          class="w-full h-32 p-3 border border-gray-300 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-purple-500"></textarea>
+                <button onclick="batchCalculate()" class="w-full mt-3 px-4 py-2 bg-purple-500 text-white rounded hover:bg-purple-600">
+                    批量计算MD5
+                </button>
+                <div id="batchResult" class="mt-4 max-h-64 overflow-y-auto p-3 bg-gray-50 rounded-lg text-sm"></div>
+            </div>
+
+            <!-- 常用哈希 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">常用字符串哈希</h3>
+                <div class="space-y-3">
+                    <button onclick="calculateCommon('hello')" class="w-full text-left px-3 py-2 text-sm bg-gray-50 hover:bg-gray-100 rounded">
+                        hello
+                    </button>
+                    <button onclick="calculateCommon('password')" class="w-full text-left px-3 py-2 text-sm bg-gray-50 hover:bg-gray-100 rounded">
+                        password
+                    </button>
+                    <button onclick="calculateCommon('admin')" class="w-full text-left px-3 py-2 text-sm bg-gray-50 hover:bg-gray-100 rounded">
+                        admin
+                    </button>
+                    <button onclick="calculateCommon('123456')" class="w-full text-left px-3 py-2 text-sm bg-gray-50 hover:bg-gray-100 rounded">
+                        123456
+                    </button>
+                    <button onclick="calculateCommon('')" class="w-full text-left px-3 py-2 text-sm bg-gray-50 hover:bg-gray-100 rounded">
+                        空字符串
+                    </button>
+                </div>
+                <div id="commonResult" class="mt-4 p-3 bg-gray-50 rounded-lg text-xs font-mono break-all"></div>
+            </div>
+        </div>
+
+        <!-- 哈希对比和分析 -->
+        <div class="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- 哈希对比 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">哈希对比</h3>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">哈希值1</label>
+                        <input type="text" id="hash1" placeholder="输入第一个哈希值"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md font-mono text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">哈希值2</label>
+                        <input type="text" id="hash2" placeholder="输入第二个哈希值"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md font-mono text-sm">
+                    </div>
+                    <button onclick="compareHashes()" class="w-full px-4 py-2 bg-indigo-500 text-white rounded hover:bg-indigo-600">
+                        对比哈希值
+                    </button>
+                    <div id="compareResult" class="text-center"></div>
+                </div>
+            </div>
+
+            <!-- 哈希分析 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">哈希分析</h3>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">输入哈希值</label>
+                        <input type="text" id="analyzeHash" placeholder="输入要分析的哈希值"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md font-mono text-sm"
+                               oninput="analyzeHashValue()">
+                    </div>
+                    <div id="hashAnalysis" class="space-y-2 text-sm">
+                        <!-- 分析结果将在这里显示 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 计算文本哈希
+        function calculateTextHash() {
+            const text = document.getElementById('textInput').value;
+            
+            // 更新字符和字节计数
+            document.getElementById('charCount').textContent = text.length;
+            document.getElementById('byteCount').textContent = new Blob([text]).size;
+            
+            if (text === '') {
+                document.getElementById('md5Output').value = '';
+                document.getElementById('sha1Output').value = '';
+                document.getElementById('sha256Output').value = '';
+                return;
+            }
+            
+            try {
+                // 计算各种哈希值
+                const md5Hash = CryptoJS.MD5(text).toString();
+                const sha1Hash = CryptoJS.SHA1(text).toString();
+                const sha256Hash = CryptoJS.SHA256(text).toString();
+                
+                document.getElementById('md5Output').value = md5Hash;
+                document.getElementById('sha1Output').value = sha1Hash;
+                document.getElementById('sha256Output').value = sha256Hash;
+            } catch (error) {
+                console.error('Hash calculation error:', error);
+            }
+        }
+
+        // 处理文件选择
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            // 显示文件信息
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('fileDetails').textContent = 
+                `${formatFileSize(file.size)} | ${file.type || '未知类型'} | 修改时间: ${new Date(file.lastModified).toLocaleString()}`;
+            document.getElementById('fileInfo').classList.remove('hidden');
+            
+            // 计算文件哈希
+            calculateFileHash(file);
+        }
+
+        // 计算文件哈希
+        function calculateFileHash(file) {
+            const progressDiv = document.getElementById('fileProgress');
+            const progressBar = document.getElementById('progressBar');
+            
+            progressDiv.classList.remove('hidden');
+            progressBar.style.width = '0%';
+            
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                try {
+                    const arrayBuffer = e.target.result;
+                    const wordArray = CryptoJS.lib.WordArray.create(arrayBuffer);
+                    
+                    // 计算哈希值
+                    const md5Hash = CryptoJS.MD5(wordArray).toString();
+                    const sha1Hash = CryptoJS.SHA1(wordArray).toString();
+                    const sha256Hash = CryptoJS.SHA256(wordArray).toString();
+                    
+                    document.getElementById('fileMd5Output').value = md5Hash;
+                    document.getElementById('fileSha1Output').value = sha1Hash;
+                    document.getElementById('fileSha256Output').value = sha256Hash;
+                    
+                    progressBar.style.width = '100%';
+                    setTimeout(() => {
+                        progressDiv.classList.add('hidden');
+                    }, 1000);
+                } catch (error) {
+                    console.error('File hash calculation error:', error);
+                    alert('文件哈希计算失败');
+                    progressDiv.classList.add('hidden');
+                }
+            };
+            
+            reader.onprogress = function(e) {
+                if (e.lengthComputable) {
+                    const percent = (e.loaded / e.total) * 100;
+                    progressBar.style.width = percent + '%';
+                }
+            };
+            
+            reader.readAsArrayBuffer(file);
+        }
+
+        // 验证哈希值
+        function verifyHash() {
+            const original = document.getElementById('originalHash').value.trim().toLowerCase();
+            const newHash = document.getElementById('newHash').value.trim().toLowerCase();
+            const result = document.getElementById('verificationResult');
+            
+            if (!original || !newHash) {
+                result.innerHTML = '<div class="text-yellow-600">请输入两个哈希值进行比较</div>';
+                return;
+            }
+            
+            const isMatch = original === newHash;
+            
+            result.innerHTML = `
+                <div class="p-3 rounded ${isMatch ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                    ${isMatch ? '✓ 哈希值匹配' : '✗ 哈希值不匹配'}
+                </div>
+            `;
+        }
+
+        // 批量计算
+        function batchCalculate() {
+            const input = document.getElementById('batchInput').value.trim();
+            const result = document.getElementById('batchResult');
+            
+            if (!input) {
+                result.innerHTML = '<div class="text-gray-500">请输入要处理的文本列表</div>';
+                return;
+            }
+            
+            const lines = input.split('\n').filter(line => line.trim());
+            let resultHTML = `<div class="font-medium mb-2">批量MD5计算结果 (${lines.length}项):</div>`;
+            
+            lines.forEach((line, index) => {
+                const text = line.trim();
+                const md5Hash = CryptoJS.MD5(text).toString();
+                resultHTML += `
+                    <div class="py-2 border-b border-gray-200 last:border-b-0">
+                        <div class="text-xs text-gray-600">${index + 1}. ${text.length > 30 ? text.substring(0, 30) + '...' : text}</div>
+                        <div class="font-mono text-xs break-all">${md5Hash}</div>
+                    </div>
+                `;
+            });
+            
+            result.innerHTML = resultHTML;
+        }
+
+        // 常用字符串哈希
+        function calculateCommon(text) {
+            const md5Hash = CryptoJS.MD5(text).toString();
+            const sha1Hash = CryptoJS.SHA1(text).toString();
+            const sha256Hash = CryptoJS.SHA256(text).toString();
+            
+            document.getElementById('commonResult').innerHTML = `
+                <div class="space-y-1">
+                    <div><strong>文本:</strong> "${text || '(空字符串)'}"</div>
+                    <div><strong>MD5:</strong> ${md5Hash}</div>
+                    <div><strong>SHA1:</strong> ${sha1Hash}</div>
+                    <div><strong>SHA256:</strong> ${sha256Hash}</div>
+                </div>
+            `;
+        }
+
+        // 对比哈希值
+        function compareHashes() {
+            const hash1 = document.getElementById('hash1').value.trim().toLowerCase();
+            const hash2 = document.getElementById('hash2').value.trim().toLowerCase();
+            const result = document.getElementById('compareResult');
+            
+            if (!hash1 || !hash2) {
+                result.innerHTML = '<div class="text-yellow-600">请输入两个哈希值</div>';
+                return;
+            }
+            
+            const isMatch = hash1 === hash2;
+            const similarity = calculateSimilarity(hash1, hash2);
+            
+            result.innerHTML = `
+                <div class="space-y-2">
+                    <div class="p-3 rounded ${isMatch ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                        ${isMatch ? '✓ 完全匹配' : '✗ 不匹配'}
+                    </div>
+                    <div class="text-sm text-gray-600">相似度: ${similarity.toFixed(1)}%</div>
+                </div>
+            `;
+        }
+
+        // 分析哈希值
+        function analyzeHashValue() {
+            const hash = document.getElementById('analyzeHash').value.trim();
+            const analysis = document.getElementById('hashAnalysis');
+            
+            if (!hash) {
+                analysis.innerHTML = '';
+                return;
+            }
+            
+            const length = hash.length;
+            const isHex = /^[0-9a-fA-F]+$/.test(hash);
+            let hashType = '未知';
+            let strength = '低';
+            
+            if (isHex) {
+                switch (length) {
+                    case 32:
+                        hashType = 'MD5';
+                        strength = '低 (已被破解)';
+                        break;
+                    case 40:
+                        hashType = 'SHA1';
+                        strength = '中等 (不推荐)';
+                        break;
+                    case 56:
+                        hashType = 'SHA224';
+                        strength = '高';
+                        break;
+                    case 64:
+                        hashType = 'SHA256';
+                        strength = '高';
+                        break;
+                    case 96:
+                        hashType = 'SHA384';
+                        strength = '很高';
+                        break;
+                    case 128:
+                        hashType = 'SHA512';
+                        strength = '很高';
+                        break;
+                }
+            }
+            
+            analysis.innerHTML = `
+                <div class="grid grid-cols-2 gap-2">
+                    <div><strong>长度:</strong> ${length} 字符</div>
+                    <div><strong>格式:</strong> ${isHex ? '十六进制' : '非十六进制'}</div>
+                    <div><strong>可能类型:</strong> ${hashType}</div>
+                    <div><strong>安全强度:</strong> ${strength}</div>
+                </div>
+                ${hashType === 'MD5' ? '<div class="mt-2 text-yellow-600 text-xs">⚠️ MD5已被证明存在碰撞漏洞，不适用于安全场景</div>' : ''}
+                ${hashType === 'SHA1' ? '<div class="mt-2 text-orange-600 text-xs">⚠️ SHA1已被证明存在理论攻击，建议使用SHA256或更强算法</div>' : ''}
+            `;
+        }
+
+        // 计算相似度
+        function calculateSimilarity(str1, str2) {
+            const len = Math.max(str1.length, str2.length);
+            if (len === 0) return 100;
+            
+            let matches = 0;
+            for (let i = 0; i < Math.min(str1.length, str2.length); i++) {
+                if (str1[i] === str2[i]) matches++;
+            }
+            
+            return (matches / len) * 100;
+        }
+
+        // 复制哈希值
+        function copyHash(elementId) {
+            const element = document.getElementById(elementId);
+            const text = element.value;
+            
+            if (text) {
+                navigator.clipboard.writeText(text).then(() => {
+                    // 临时改变按钮样式表示复制成功
+                    const button = element.nextElementSibling;
+                    const originalClass = button.className;
+                    button.className = button.className.replace(/bg-\w+-\d+/, 'bg-green-500');
+                    button.innerHTML = '<i class="fas fa-check"></i>';
+                    
+                    setTimeout(() => {
+                        button.className = originalClass;
+                        button.innerHTML = '<i class="fas fa-copy"></i>';
+                    }, 1000);
+                });
+            }
+        }
+
+        // 格式化文件大小
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        // 清空和示例
+        function clearTextInput() {
+            document.getElementById('textInput').value = '';
+            calculateTextHash();
+        }
+
+        function loadSampleText() {
+            const sample = 'Hello, World! 你好世界！This is a sample text for MD5 calculation.';
+            document.getElementById('textInput').value = sample;
+            calculateTextHash();
+        }
+
+        // 设置拖放功能
+        function setupDragDrop() {
+            const dropZone = document.querySelector('.border-dashed');
+            
+            dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropZone.classList.add('border-blue-400', 'bg-blue-50');
+            });
+            
+            dropZone.addEventListener('dragleave', () => {
+                dropZone.classList.remove('border-blue-400', 'bg-blue-50');
+            });
+            
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('border-blue-400', 'bg-blue-50');
+                
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    document.getElementById('fileInput').files = files;
+                    handleFileSelect({ target: { files } });
+                }
+            });
+        }
+
+        // 初始化
+        setupDragDrop();
+        calculateTextHash();
+    </script>
+</body>
+</html>

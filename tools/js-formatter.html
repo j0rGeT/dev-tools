@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JavaScript格式化工具</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/js-beautify/1.14.11/beautify.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/js-beautify/1.14.11/beautify-css.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/js-beautify/1.14.11/beautify-html.min.js"></script>
+    <style>
+        .code-container {
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+        }
+        pre[class*="language-"] {
+            margin: 0;
+            padding: 1rem;
+            background: #2d3748;
+            border-radius: 0.5rem;
+            overflow-x: auto;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        .error-highlight {
+            background-color: #fed7d7;
+            border-color: #fc8181;
+        }
+        .success-highlight {
+            background-color: #c6f6d5;
+            border-color: #68d391;
+        }
+        .line-numbers {
+            counter-reset: line;
+            padding-left: 3em;
+            position: relative;
+        }
+        .line-numbers .line::before {
+            counter-increment: line;
+            content: counter(line);
+            position: absolute;
+            left: 0;
+            width: 2.5em;
+            text-align: right;
+            color: #666;
+            font-size: 12px;
+        }
+        .minimap {
+            width: 100px;
+            height: 300px;
+            background: #f7fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 4px;
+            overflow: hidden;
+            font-size: 2px;
+            line-height: 2px;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="flex items-center mb-8">
+            <button onclick="window.close()" class="mr-4 text-gray-600 hover:text-gray-800">
+                <i class="fas fa-arrow-left text-xl"></i>
+            </button>
+            <h1 class="text-3xl font-bold text-gray-800">JavaScript格式化工具</h1>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- 输入区域 -->
+            <div class="space-y-6">
+                <!-- 代码输入 -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-semibold text-gray-800">代码输入</h2>
+                        <div class="flex space-x-2">
+                            <select id="codeType" onchange="changeCodeType()" class="text-sm border border-gray-300 rounded px-2 py-1">
+                                <option value="js">JavaScript</option>
+                                <option value="css">CSS</option>
+                                <option value="html">HTML</option>
+                                <option value="json">JSON</option>
+                            </select>
+                            <button onclick="clearInput()" class="text-sm px-3 py-1 text-red-600 border border-red-600 rounded hover:bg-red-50">
+                                清空
+                            </button>
+                            <button onclick="loadSample()" class="text-sm px-3 py-1 text-blue-600 border border-blue-600 rounded hover:bg-blue-50">
+                                示例
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <textarea id="codeInput" 
+                              placeholder="粘贴或输入你的代码..."
+                              class="w-full h-96 p-4 border border-gray-300 rounded-lg font-mono text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+                              oninput="analyzeCode()"></textarea>
+                    
+                    <div class="flex justify-between items-center mt-4">
+                        <div id="inputStatus" class="text-sm text-gray-600">
+                            行数: <span id="lineCount">0</span> | 
+                            字符数: <span id="charCount">0</span> | 
+                            大小: <span id="fileSize">0 B</span>
+                        </div>
+                        <div class="flex space-x-2">
+                            <button onclick="formatCode()" class="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600">
+                                <i class="fas fa-magic mr-2"></i>格式化
+                            </button>
+                            <button onclick="minifyCode()" class="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600">
+                                <i class="fas fa-compress mr-2"></i>压缩
+                            </button>
+                            <button onclick="validateCode()" class="px-4 py-2 bg-yellow-500 text-white rounded hover:bg-yellow-600">
+                                <i class="fas fa-check-circle mr-2"></i>验证
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div id="codeAnalysis" class="mt-4 p-3 bg-gray-50 rounded-lg text-sm hidden">
+                        <!-- 代码分析结果 -->
+                    </div>
+                </div>
+
+                <!-- 格式化选项 -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h3 class="text-lg font-semibold mb-4 text-gray-800">格式化选项</h3>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">缩进</label>
+                            <select id="indentType" class="w-full border border-gray-300 rounded-md px-3 py-2">
+                                <option value="space">空格</option>
+                                <option value="tab">Tab</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">缩进大小</label>
+                            <select id="indentSize" class="w-full border border-gray-300 rounded-md px-3 py-2">
+                                <option value="2">2</option>
+                                <option value="4" selected>4</option>
+                                <option value="8">8</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">最大行长度</label>
+                            <select id="maxLineLength" class="w-full border border-gray-300 rounded-md px-3 py-2">
+                                <option value="80">80</option>
+                                <option value="100">100</option>
+                                <option value="120" selected>120</option>
+                                <option value="160">160</option>
+                                <option value="0">无限制</option>
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">换行符</label>
+                            <select id="endOfLine" class="w-full border border-gray-300 rounded-md px-3 py-2">
+                                <option value="lf">LF (\\n)</option>
+                                <option value="crlf">CRLF (\\r\\n)</option>
+                                <option value="cr">CR (\\r)</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4 space-y-3">
+                        <label class="flex items-center">
+                            <input type="checkbox" id="preserveNewlines" checked class="mr-2">
+                            <span class="text-sm">保留空行</span>
+                        </label>
+                        
+                        <label class="flex items-center">
+                            <input type="checkbox" id="spaceBeforeFunctionParen" class="mr-2">
+                            <span class="text-sm">函数名后添加空格</span>
+                        </label>
+                        
+                        <label class="flex items-center">
+                            <input type="checkbox" id="breakChainedMethods" checked class="mr-2">
+                            <span class="text-sm">链式调用换行</span>
+                        </label>
+                        
+                        <label class="flex items-center">
+                            <input type="checkbox" id="keepArrayIndentation" checked class="mr-2">
+                            <span class="text-sm">保持数组缩进</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- 代码模板 -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h3 class="text-lg font-semibold mb-4 text-gray-800">代码模板</h3>
+                    <div class="grid grid-cols-1 gap-2">
+                        <button onclick="loadTemplate('function')" class="text-left p-3 border border-gray-200 rounded hover:bg-gray-50">
+                            <i class="fas fa-function text-blue-500 mr-2"></i>
+                            <span class="font-medium">JavaScript函数</span>
+                        </button>
+                        <button onclick="loadTemplate('class')" class="text-left p-3 border border-gray-200 rounded hover:bg-gray-50">
+                            <i class="fas fa-object-group text-green-500 mr-2"></i>
+                            <span class="font-medium">ES6 Class</span>
+                        </button>
+                        <button onclick="loadTemplate('arrow')" class="text-left p-3 border border-gray-200 rounded hover:bg-gray-50">
+                            <i class="fas fa-arrow-right text-purple-500 mr-2"></i>
+                            <span class="font-medium">箭头函数</span>
+                        </button>
+                        <button onclick="loadTemplate('async')" class="text-left p-3 border border-gray-200 rounded hover:bg-gray-50">
+                            <i class="fas fa-clock text-yellow-500 mr-2"></i>
+                            <span class="font-medium">异步函数</span>
+                        </button>
+                        <button onclick="loadTemplate('module')" class="text-left p-3 border border-gray-200 rounded hover:bg-gray-50">
+                            <i class="fas fa-cube text-red-500 mr-2"></i>
+                            <span class="font-medium">模块导入导出</span>
+                        </button>
+                        <button onclick="loadTemplate('react')" class="text-left p-3 border border-gray-200 rounded hover:bg-gray-50">
+                            <i class="fab fa-react text-cyan-500 mr-2"></i>
+                            <span class="font-medium">React组件</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 输出区域 -->
+            <div class="space-y-6">
+                <!-- 格式化结果 -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-semibold text-gray-800">格式化结果</h2>
+                        <div class="flex space-x-2">
+                            <button onclick="toggleLineNumbers()" class="text-sm px-3 py-1 text-gray-600 border border-gray-600 rounded hover:bg-gray-50">
+                                <i class="fas fa-list-ol mr-1"></i>行号
+                            </button>
+                            <button onclick="copyResult()" class="text-sm px-3 py-1 text-green-600 border border-green-600 rounded hover:bg-green-50">
+                                <i class="fas fa-copy mr-1"></i>复制
+                            </button>
+                            <button onclick="downloadCode()" class="text-sm px-3 py-1 text-blue-600 border border-blue-600 rounded hover:bg-blue-50">
+                                <i class="fas fa-download mr-1"></i>下载
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="relative">
+                        <div class="code-container">
+                            <pre id="codeOutput" class="h-96 overflow-auto border border-gray-300 rounded-lg"><code class="language-javascript">格式化后的代码将显示在这里...</code></pre>
+                        </div>
+                        
+                        <!-- 迷你地图 -->
+                        <div id="minimap" class="minimap absolute top-4 right-4 hidden">
+                            <!-- 代码缩略图 -->
+                        </div>
+                    </div>
+                    
+                    <div class="flex justify-between items-center mt-4">
+                        <div id="outputStatus" class="text-sm text-gray-600">
+                            <!-- 输出统计信息 -->
+                        </div>
+                        <div class="flex items-center space-x-4">
+                            <label class="flex items-center text-sm">
+                                <input type="checkbox" id="enableMinimap" onchange="toggleMinimap()" class="mr-2">
+                                <span>显示缩略图</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 语法检查 -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h3 class="text-lg font-semibold mb-4 text-gray-800">语法检查</h3>
+                    <div id="syntaxErrors" class="space-y-2 max-h-64 overflow-y-auto">
+                        <div class="text-gray-500 text-center py-4">运行语法检查以查看结果</div>
+                    </div>
+                </div>
+
+                <!-- 代码统计 -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h3 class="text-lg font-semibold mb-4 text-gray-800">代码统计</h3>
+                    <div id="codeStats" class="grid grid-cols-2 gap-4 text-sm">
+                        <div class="text-center p-3 bg-gray-50 rounded">
+                            <div class="text-2xl font-bold text-blue-600" id="functionCount">0</div>
+                            <div class="text-gray-600">函数数量</div>
+                        </div>
+                        <div class="text-center p-3 bg-gray-50 rounded">
+                            <div class="text-2xl font-bold text-green-600" id="variableCount">0</div>
+                            <div class="text-gray-600">变量数量</div>
+                        </div>
+                        <div class="text-center p-3 bg-gray-50 rounded">
+                            <div class="text-2xl font-bold text-purple-600" id="commentLines">0</div>
+                            <div class="text-gray-600">注释行</div>
+                        </div>
+                        <div class="text-center p-3 bg-gray-50 rounded">
+                            <div class="text-2xl font-bold text-orange-600" id="complexity">0</div>
+                            <div class="text-gray-600">复杂度</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 代码转换 -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h3 class="text-lg font-semibold mb-4 text-gray-800">代码转换</h3>
+                    <div class="space-y-3">
+                        <button onclick="convertToES6()" class="w-full px-4 py-2 bg-indigo-500 text-white rounded hover:bg-indigo-600 text-left">
+                            <i class="fas fa-arrow-right mr-2"></i>转换为ES6语法
+                        </button>
+                        <button onclick="extractFunctions()" class="w-full px-4 py-2 bg-cyan-500 text-white rounded hover:bg-cyan-600 text-left">
+                            <i class="fas fa-scissors mr-2"></i>提取函数列表
+                        </button>
+                        <button onclick="generateDocs()" class="w-full px-4 py-2 bg-pink-500 text-white rounded hover:bg-pink-600 text-left">
+                            <i class="fas fa-file-alt mr-2"></i>生成JSDoc
+                        </button>
+                        <button onclick="obfuscateCode()" class="w-full px-4 py-2 bg-gray-500 text-white rounded hover:bg-gray-600 text-left">
+                            <i class="fas fa-eye-slash mr-2"></i>代码混淆
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-css.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-markup.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-json.min.js"></script>
+    
+    <script>
+        let currentCode = '';
+        let currentLanguage = 'javascript';
+        
+        // 分析代码
+        function analyzeCode() {
+            const code = document.getElementById('codeInput').value;
+            const lines = code.split('\n').length;
+            const chars = code.length;
+            const size = new Blob([code]).size;
+            
+            document.getElementById('lineCount').textContent = lines;
+            document.getElementById('charCount').textContent = chars.toLocaleString();
+            document.getElementById('fileSize').textContent = formatFileSize(size);
+            
+            currentCode = code;
+            
+            if (code.trim()) {
+                analyzeCodeStructure(code);
+            } else {
+                clearStats();
+            }
+        }
+
+        // 分析代码结构
+        function analyzeCodeStructure(code) {
+            const functions = (code.match(/function\s+\w+|const\s+\w+\s*=\s*\(|=>\s*{|class\s+\w+/g) || []).length;
+            const variables = (code.match(/(?:var|let|const)\s+\w+/g) || []).length;
+            const comments = (code.match(/\/\/.*|\/\*[\s\S]*?\*\//g) || []).length;
+            
+            // 简单的复杂度计算
+            const complexity = (code.match(/if|for|while|switch|catch|&&|\|\||try/g) || []).length;
+            
+            document.getElementById('functionCount').textContent = functions;
+            document.getElementById('variableCount').textContent = variables;
+            document.getElementById('commentLines').textContent = comments;
+            document.getElementById('complexity').textContent = complexity;
+            
+            // 显示代码分析
+            showCodeAnalysis(code, functions, variables, comments, complexity);
+        }
+
+        // 显示代码分析
+        function showCodeAnalysis(code, functions, variables, comments, complexity) {
+            const analysis = document.getElementById('codeAnalysis');
+            let quality = 'good';
+            let issues = [];
+            
+            // 简单的代码质量分析
+            if (complexity > functions * 3) {
+                quality = 'warning';
+                issues.push('函数复杂度较高，建议拆分');
+            }
+            
+            if (comments === 0 && code.length > 200) {
+                quality = 'warning';
+                issues.push('缺少注释');
+            }
+            
+            if (code.includes('var ')) {
+                issues.push('建议使用let/const替代var');
+            }
+            
+            let html = `
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-3">
+                    <div class="text-center">
+                        <div class="text-lg font-bold text-blue-600">${functions}</div>
+                        <div class="text-xs text-gray-600">函数</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="text-lg font-bold text-green-600">${variables}</div>
+                        <div class="text-xs text-gray-600">变量</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="text-lg font-bold text-purple-600">${comments}</div>
+                        <div class="text-xs text-gray-600">注释</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="text-lg font-bold text-orange-600">${complexity}</div>
+                        <div class="text-xs text-gray-600">复杂度</div>
+                    </div>
+                </div>
+            `;
+            
+            if (issues.length > 0) {
+                html += `
+                    <div class="border-t border-gray-200 pt-3">
+                        <div class="text-sm font-medium text-yellow-700 mb-2">代码建议:</div>
+                        <ul class="text-sm text-yellow-600">
+                            ${issues.map(issue => `<li>• ${issue}</li>`).join('')}
+                        </ul>
+                    </div>
+                `;
+            }
+            
+            analysis.innerHTML = html;
+            analysis.classList.remove('hidden');
+        }
+
+        // 格式化代码
+        function formatCode() {
+            const code = document.getElementById('codeInput').value.trim();
+            const codeType = document.getElementById('codeType').value;
+            
+            if (!code) {
+                alert('请输入代码');
+                return;
+            }
+            
+            try {
+                let formatted = '';
+                const options = getFormatOptions();
+                
+                switch (codeType) {
+                    case 'js':
+                        formatted = js_beautify(code, options);
+                        break;
+                    case 'css':
+                        formatted = css_beautify(code, options);
+                        break;
+                    case 'html':
+                        formatted = html_beautify(code, options);
+                        break;
+                    case 'json':
+                        try {
+                            const jsonObj = JSON.parse(code);
+                            formatted = JSON.stringify(jsonObj, null, parseInt(options.indent_size));
+                        } catch (jsonError) {
+                            // 如果JSON解析失败，检查是否是HTML代码被错误地粘贴到JSON格式器中
+                            if (code.trim().startsWith('<') && code.includes('>')) {
+                                throw new Error('检测到HTML代码，请选择HTML格式器');
+                            }
+                            // 尝试修复常见的JSON格式问题
+                            formatted = fixAndFormatJSON(code, options.indent_size);
+                        }
+                        break;
+                    default:
+                        formatted = js_beautify(code, options);
+                }
+                
+                displayResult(formatted, codeType);
+                updateOutputStatus(formatted);
+                showSyntaxSuccess('✓ 格式化成功');
+                
+            } catch (error) {
+                showSyntaxError('格式化失败: ' + error.message);
+            }
+        }
+
+        // 修复和格式化JSON
+        function fixAndFormatJSON(jsonString, indentSize) {
+            try {
+                // 尝试修复常见的JSON格式问题
+                let fixedJson = jsonString
+                    .replace(/([\{\[,])\s*\n\s*(\w+)/g, '$1\n$2') // 修复缺少逗号的换行
+                    .replace(/'/g, '"') // 将单引号替换为双引号
+                    .replace(/,\s*([\}\]])/g, '$1') // 移除尾随逗号
+                    .replace(/(\w+)\s*:/g, '"$1":') // 为键添加引号
+                    .replace(/\n\s*\n/g, '\n'); // 移除多余的空行
+                
+                const jsonObj = JSON.parse(fixedJson);
+                return JSON.stringify(jsonObj, null, parseInt(indentSize));
+            } catch (fixError) {
+                throw new Error('JSON格式错误且无法自动修复: ' + fixError.message);
+            }
+        }
+
+        // 获取格式化选项
+        function getFormatOptions() {
+            const indentType = document.getElementById('indentType').value;
+            const indentSize = document.getElementById('indentSize').value;
+            const maxLineLength = document.getElementById('maxLineLength').value;
+            const endOfLine = document.getElementById('endOfLine').value;
+            
+            return {
+                indent_type: indentType,
+                indent_size: parseInt(indentSize),
+                max_preserve_newlines: document.getElementById('preserveNewlines').checked ? 2 : 0,
+                space_before_function_paren: document.getElementById('spaceBeforeFunctionParen').checked,
+                break_chained_methods: document.getElementById('breakChainedMethods').checked,
+                keep_array_indentation: document.getElementById('keepArrayIndentation').checked,
+                wrap_line_length: parseInt(maxLineLength) || 0,
+                end_with_newline: true
+            };
+        }
+
+        // 压缩代码
+        function minifyCode() {
+            const code = document.getElementById('codeInput').value.trim();
+            const codeType = document.getElementById('codeType').value;
+            
+            if (!code) {
+                alert('请输入代码');
+                return;
+            }
+            
+            try {
+                let minified = '';
+                
+                switch (codeType) {
+                    case 'js':
+                        // 简单的压缩实现
+                        minified = code
+                            .replace(/\/\*[\s\S]*?\*\//g, '') // 移除块注释
+                            .replace(/\/\/.*$/gm, '') // 移除行注释
+                            .replace(/\s+/g, ' ') // 压缩空白
+                            .replace(/;\s*}/g, '}') // 移除分号前空格
+                            .replace(/{\s*/g, '{') // 移除大括号后空格
+                            .replace(/\s*}/g, '}') // 移除大括号前空格
+                            .trim();
+                        break;
+                    case 'css':
+                        minified = code
+                            .replace(/\/\*[\s\S]*?\*\//g, '')
+                            .replace(/\s+/g, ' ')
+                            .replace(/;\s*/g, ';')
+                            .replace(/{\s*/g, '{')
+                            .replace(/\s*}/g, '}')
+                            .replace(/:\s*/g, ':')
+                            .trim();
+                        break;
+                    case 'json':
+                        const jsonObj = JSON.parse(code);
+                        minified = JSON.stringify(jsonObj);
+                        break;
+                    default:
+                        minified = code.replace(/\s+/g, ' ').trim();
+                }
+                
+                displayResult(minified, codeType);
+                updateOutputStatus(minified);
+                
+            } catch (error) {
+                showSyntaxError('压缩失败: ' + error.message);
+            }
+        }
+
+        // 验证代码
+        function validateCode() {
+            const code = document.getElementById('codeInput').value.trim();
+            const codeType = document.getElementById('codeType').value;
+            
+            if (!code) {
+                showSyntaxError('请输入代码');
+                return;
+            }
+            
+            const errors = [];
+            
+            try {
+                switch (codeType) {
+                    case 'js':
+                        validateJavaScript(code, errors);
+                        break;
+                    case 'json':
+                        JSON.parse(code);
+                        break;
+                    case 'css':
+                        validateCSS(code, errors);
+                        break;
+                    case 'html':
+                        validateHTML(code, errors);
+                        break;
+                }
+                
+                if (errors.length === 0) {
+                    showSyntaxSuccess('✓ 代码语法正确');
+                } else {
+                    showSyntaxErrors(errors);
+                }
+                
+            } catch (error) {
+                showSyntaxError('验证失败: ' + error.message);
+            }
+        }
+
+        // 验证JavaScript
+        function validateJavaScript(code, errors) {
+            // 简单的语法检查
+            const lines = code.split('\n');
+            
+            lines.forEach((line, index) => {
+                const trimmed = line.trim();
+                
+                // 检查常见错误
+                if (trimmed.includes('console.log') && !trimmed.includes(';')) {
+                    errors.push(`第${index + 1}行: 建议在console.log后添加分号`);
+                }
+                
+                if (trimmed.match(/var\s+\w+/)) {
+                    errors.push(`第${index + 1}行: 建议使用let或const替代var`);
+                }
+                
+                if (trimmed.includes('==') && !trimmed.includes('===')) {
+                    errors.push(`第${index + 1}行: 建议使用===替代==`);
+                }
+            });
+        }
+
+        // 验证CSS
+        function validateCSS(code, errors) {
+            const lines = code.split('\n');
+            let braceBalance = 0;
+            
+            lines.forEach((line, index) => {
+                braceBalance += (line.match(/{/g) || []).length;
+                braceBalance -= (line.match(/}/g) || []).length;
+                
+                if (line.includes(':') && !line.includes(';') && !line.includes('{') && line.trim()) {
+                    errors.push(`第${index + 1}行: CSS属性可能缺少分号`);
+                }
+            });
+            
+            if (braceBalance !== 0) {
+                errors.push('CSS大括号不匹配');
+            }
+        }
+
+        // 验证HTML
+        function validateHTML(code, errors) {
+            // 简单的HTML验证
+            const openTags = code.match(/<[^\/\s>]+[^>]*>/g) || [];
+            const closeTags = code.match(/<\/[^>]+>/g) || [];
+            
+            if (openTags.length !== closeTags.length) {
+                errors.push('HTML标签可能不匹配');
+            }
+        }
+
+        // 显示结果
+        function displayResult(code, language = 'javascript') {
+            const output = document.getElementById('codeOutput');
+            const langMap = {
+                'js': 'javascript',
+                'css': 'css',
+                'html': 'markup',
+                'json': 'json'
+            };
+            
+            const prismLang = langMap[language] || 'javascript';
+            currentLanguage = prismLang;
+            
+            if (Prism.languages[prismLang]) {
+                output.innerHTML = `<code class="language-${prismLang}">${Prism.highlight(code, Prism.languages[prismLang], prismLang)}</code>`;
+            } else {
+                output.innerHTML = `<code>${escapeHtml(code)}</code>`;
+            }
+            
+            updateMinimap(code);
+        }
+
+        // 更新输出状态
+        function updateOutputStatus(code) {
+            const lines = code.split('\n').length;
+            const chars = code.length;
+            const size = new Blob([code]).size;
+            const compression = currentCode.length > 0 ? ((currentCode.length - chars) / currentCode.length * 100) : 0;
+            
+            document.getElementById('outputStatus').innerHTML = `
+                行数: ${lines} | 
+                字符数: ${chars.toLocaleString()} | 
+                大小: ${formatFileSize(size)} |
+                ${compression > 0 ? `压缩率: ${compression.toFixed(1)}%` : ''}
+            `;
+        }
+
+        // 语法错误显示
+        function showSyntaxErrors(errors) {
+            const container = document.getElementById('syntaxErrors');
+            container.innerHTML = errors.map(error => 
+                `<div class="p-2 bg-red-50 border border-red-200 rounded text-sm text-red-700">${error}</div>`
+            ).join('');
+        }
+
+        function showSyntaxError(message) {
+            const container = document.getElementById('syntaxErrors');
+            container.innerHTML = `<div class="p-2 bg-red-50 border border-red-200 rounded text-sm text-red-700">${message}</div>`;
+        }
+
+        function showSyntaxSuccess(message) {
+            const container = document.getElementById('syntaxErrors');
+            container.innerHTML = `<div class="p-2 bg-green-50 border border-green-200 rounded text-sm text-green-700">${message}</div>`;
+        }
+
+        // 切换代码类型
+        function changeCodeType() {
+            const codeType = document.getElementById('codeType').value;
+            const input = document.getElementById('codeInput');
+            
+            switch (codeType) {
+                case 'js':
+                    input.placeholder = '输入JavaScript代码...';
+                    break;
+                case 'css':
+                    input.placeholder = '输入CSS样式...';
+                    break;
+                case 'html':
+                    input.placeholder = '输入HTML标记...';
+                    break;
+                case 'json':
+                    input.placeholder = '输入JSON数据...';
+                    break;
+            }
+        }
+
+        // 加载示例代码
+        function loadSample() {
+            const codeType = document.getElementById('codeType').value;
+            const samples = {
+                js: `function fibonacci(n) {
+    if (n <= 1) return n;
+    return fibonacci(n - 1) + fibonacci(n - 2);
+}
+
+const numbers = [1, 2, 3, 4, 5];
+const doubled = numbers.map(x => x * 2).filter(x => x > 4);
+console.log(doubled);
+
+class Calculator {
+    constructor() {
+        this.result = 0;
+    }
+    
+    add(value) {
+        this.result += value;
+        return this;
+    }
+    
+    multiply(value) {
+        this.result *= value;
+        return this;
+    }
+}`,
+                css: `body {
+    margin: 0;
+    font-family: 'Arial', sans-serif;
+    background: linear-gradient(45deg, #ff6b6b, #4ecdc4);
+}
+
+.container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 20px;
+}
+
+.card {
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    padding: 24px;
+    transition: transform 0.3s ease;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+}`,
+json: `{
+    "name": "开发者工具箱",
+    "version": "1.0.0",
+    "description": "一个包含多种开发工具的集合",
+    "author": {
+        "name": "开发者",
+        "email": "developer@example.com"
+    },
+    "tools": [
+        {
+            "name": "JSON格式化",
+            "type": "formatter",
+            "supported": true
+        },
+        {
+            "name": "代码压缩",
+            "type": "minifier",
+            "supported": true
+        }
+    ],
+    "config": {
+        "theme": "light",
+        "autoSave": false,
+        "features": ["format", "validate", "minify"]
+    }
+}`
+            };
+            
+            document.getElementById('codeInput').value = samples[codeType] || samples.js;
+            analyzeCode();
+        }
+
+        // 加载代码模板
+        function loadTemplate(templateType) {
+            const templates = {
+                function: `function processData(data) {
+    // 处理数据的函数
+    if (!data || !Array.isArray(data)) {
+        throw new Error('Invalid data provided');
+    }
+    
+    return data
+        .filter(item => item != null)
+        .map(item => ({
+            id: item.id,
+            name: item.name.trim(),
+            processed: true
+        }));
+}`,
+                class: `class DataProcessor {
+    constructor(options = {}) {
+        this.options = {
+            validateInput: true,
+            throwOnError: false,
+            ...options
+        };
+    }
+    
+    process(data) {
+        if (this.options.validateInput) {
+            this.validateData(data);
+        }
+        
+        return this.transformData(data);
+    }
+    
+    validateData(data) {
+        if (!Array.isArray(data)) {
+            throw new Error('Data must be an array');
+        }
+    }
+    
+    transformData(data) {
+        return data.map(item => this.processItem(item));
+    }
+    
+    processItem(item) {
+        return {
+            ...item,
+            processed: new Date().toISOString()
+        };
+    }
+}`,
+                arrow: `// 箭头函数示例
+const sum = (a, b) => a + b;
+
+const processUsers = users => 
+    users
+        .filter(user => user.active)
+        .map(user => ({
+            id: user.id,
+            name: user.name,
+            email: user.email
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+
+// 高阶函数
+const createValidator = (rules) => (data) => {
+    return rules.every(rule => rule(data));
+};
+
+const isValidUser = createValidator([
+    user => user.name && user.name.length > 0,
+    user => user.email && user.email.includes('@'),
+    user => user.age && user.age >= 18
+]);`,
+                async: `// 异步函数示例
+async function fetchUserData(userId) {
+    try {
+        const response = await fetch(\`/api/users/\${userId}\`);
+        
+        if (!response.ok) {
+            throw new Error(\`HTTP error! status: \${response.status}\`);
+        }
+        
+        const userData = await response.json();
+        return userData;
+    } catch (error) {
+        console.error('Failed to fetch user data:', error);
+        throw error;
+    }
+}
+
+// 并行异步操作
+async function loadUserProfile(userId) {
+    const [user, posts, friends] = await Promise.all([
+        fetchUserData(userId),
+        fetchUserPosts(userId),
+        fetchUserFriends(userId)
+    ]);
+    
+    return {
+        user,
+        posts,
+        friends,
+        loadedAt: new Date().toISOString()
+    };
+}`,
+                module: `// ES6 模块导入导出示例
+
+// 命名导出
+export const API_URL = 'https://api.example.com';
+
+export function formatDate(date) {
+    return new Intl.DateTimeFormat('zh-CN').format(date);
+}
+
+export class HttpClient {
+    constructor(baseURL) {
+        this.baseURL = baseURL;
+    }
+    
+    async get(path) {
+        const response = await fetch(\`\${this.baseURL}\${path}\`);
+        return response.json();
+    }
+    
+    async post(path, data) {
+        const response = await fetch(\`\${this.baseURL}\${path}\`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(data)
+        });
+        return response.json();
+    }
+}
+
+// 默认导出
+export default class UserService extends HttpClient {
+    constructor() {
+        super(API_URL);
+    }
+    
+    getUser(id) {
+        return this.get(\`/users/\${id}\`);
+    }
+    
+    createUser(userData) {
+        return this.post('/users', userData);
+    }
+}`,
+                react: `import React, { useState, useEffect } from 'react';
+
+// React 函数组件示例
+const UserProfile = ({ userId }) => {
+    const [user, setUser] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState(null);
+    
+    useEffect(() => {
+        const fetchUser = async () => {
+            try {
+                setLoading(true);
+                const response = await fetch(\`/api/users/\${userId}\`);
+                
+                if (!response.ok) {
+                    throw new Error('Failed to fetch user');
+                }
+                
+                const userData = await response.json();
+                setUser(userData);
+            } catch (err) {
+                setError(err.message);
+            } finally {
+                setLoading(false);
+            }
+        };
+        
+        if (userId) {
+            fetchUser();
+        }
+    }, [userId]);
+    
+    if (loading) return <div className="loading">Loading...</div>;
+    if (error) return <div className="error">Error: {error}</div>;
+    if (!user) return <div className="empty">No user found</div>;
+    
+    return (
+        <div className="user-profile">
+            <div className="user-header">
+                <img src={user.avatar} alt={user.name} className="avatar" />
+                <h1>{user.name}</h1>
+                <p>{user.email}</p>
+            </div>
+            
+            <div className="user-details">
+                <h2>Details</h2>
+                <p>Joined: {new Date(user.createdAt).toLocaleDateString()}</p>
+                <p>Posts: {user.postCount}</p>
+                <p>Followers: {user.followerCount}</p>
+            </div>
+        </div>
+    );
+};
+
+export default UserProfile;`
+            };
+            
+            document.getElementById('codeInput').value = templates[templateType] || templates.function;
+            document.getElementById('codeType').value = 'js';
+            analyzeCode();
+        }
+
+        // 工具函数
+        function clearInput() {
+            document.getElementById('codeInput').value = '';
+            document.getElementById('codeOutput').innerHTML = '<code class="language-javascript">格式化后的代码将显示在这里...</code>';
+            document.getElementById('codeAnalysis').classList.add('hidden');
+            clearStats();
+        }
+
+        function clearStats() {
+            ['functionCount', 'variableCount', 'commentLines', 'complexity'].forEach(id => {
+                document.getElementById(id).textContent = '0';
+            });
+            document.getElementById('lineCount').textContent = '0';
+            document.getElementById('charCount').textContent = '0';
+            document.getElementById('fileSize').textContent = '0 B';
+        }
+
+        function copyResult() {
+            const output = document.getElementById('codeOutput');
+            const text = output.textContent;
+            
+            if (text && !text.includes('格式化后的代码将显示在这里')) {
+                navigator.clipboard.writeText(text).then(() => {
+                    alert('已复制到剪贴板');
+                });
+            } else {
+                alert('没有可复制的内容');
+            }
+        }
+
+        function downloadCode() {
+            const output = document.getElementById('codeOutput');
+            const text = output.textContent;
+            const codeType = document.getElementById('codeType').value;
+            
+            if (text && !text.includes('格式化后的代码将显示在这里')) {
+                const extensions = { js: 'js', css: 'css', html: 'html', json: 'json' };
+                const ext = extensions[codeType] || 'txt';
+                
+                const blob = new Blob([text], { type: 'text/plain' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `formatted_code.${ext}`;
+                a.click();
+                URL.revokeObjectURL(url);
+            } else {
+                alert('没有可下载的内容');
+            }
+        }
+
+        function toggleLineNumbers() {
+            const output = document.getElementById('codeOutput');
+            if (output.classList.contains('line-numbers')) {
+                output.classList.remove('line-numbers');
+                // 移除行号
+                output.querySelectorAll('.line').forEach(line => {
+                    line.classList.remove('line');
+                });
+            } else {
+                output.classList.add('line-numbers');
+                // 添加行号
+                const lines = output.innerHTML.split('\n');
+                output.innerHTML = lines.map(line => `<div class="line">${line}</div>`).join('');
+            }
+        }
+
+        function toggleMinimap() {
+            const minimap = document.getElementById('minimap');
+            const enabled = document.getElementById('enableMinimap').checked;
+            
+            if (enabled) {
+                minimap.classList.remove('hidden');
+                updateMinimap(document.getElementById('codeOutput').textContent);
+            } else {
+                minimap.classList.add('hidden');
+            }
+        }
+
+        function updateMinimap(code) {
+            const minimap = document.getElementById('minimap');
+            const enabled = document.getElementById('enableMinimap').checked;
+            
+            if (!enabled || !code) return;
+            
+            // 简单的缩略图实现
+            const lines = code.split('\n').slice(0, 150); // 限制行数
+            const minified = lines.map(line => 
+                line.substring(0, 50).replace(/\s+/g, ' ')
+            ).join('\n');
+            
+            minimap.textContent = minified;
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 B';
+            const k = 1024;
+            const sizes = ['B', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // 扩展功能占位符
+        function convertToES6() { alert('ES6转换功能开发中...'); }
+        function extractFunctions() { alert('函数提取功能开发中...'); }
+        function generateDocs() { alert('JSDoc生成功能开发中...'); }
+        function obfuscateCode() { alert('代码混淆功能开发中...'); }
+
+        // 初始化
+        loadSample();
+    </script>
+</body>
+</html>

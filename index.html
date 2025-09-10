@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>开发者工具箱</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .tool-card {
+            transition: all 0.3s ease;
+        }
+        .tool-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="text-center mb-12">
+            <h1 class="text-4xl font-bold text-gray-800 mb-4">开发者工具箱</h1>
+            <p class="text-lg text-gray-600">一站式开发工具集合，提升您的开发效率</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            <!-- 时间戳转换 -->
+            <div class="tool-card bg-white rounded-lg shadow-md p-6 cursor-pointer" onclick="openTool('timestamp')">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-clock text-blue-500 text-2xl mr-3"></i>
+                    <h3 class="text-lg font-semibold">时间戳转换</h3>
+                </div>
+                <p class="text-gray-600 text-sm">Unix时间戳与日期时间相互转换</p>
+            </div>
+
+            <!-- JSON格式化 -->
+            <div class="tool-card bg-white rounded-lg shadow-md p-6 cursor-pointer" onclick="openTool('json-formatter')">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-code text-green-500 text-2xl mr-3"></i>
+                    <h3 class="text-lg font-semibold">JSON格式化</h3>
+                </div>
+                <p class="text-gray-600 text-sm">JSON数据格式化与验证</p>
+            </div>
+
+            <!-- Base64编码 -->
+            <div class="tool-card bg-white rounded-lg shadow-md p-6 cursor-pointer" onclick="openTool('base64')">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-lock text-purple-500 text-2xl mr-3"></i>
+                    <h3 class="text-lg font-semibold">Base64编码</h3>
+                </div>
+                <p class="text-gray-600 text-sm">Base64编码解码工具</p>
+            </div>
+
+            <!-- 正则表达式 -->
+            <div class="tool-card bg-white rounded-lg shadow-md p-6 cursor-pointer" onclick="openTool('regex')">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-search text-red-500 text-2xl mr-3"></i>
+                    <h3 class="text-lg font-semibold">正则表达式</h3>
+                </div>
+                <p class="text-gray-600 text-sm">正则表达式测试与匹配</p>
+            </div>
+
+            <!-- Unicode转换 -->
+            <div class="tool-card bg-white rounded-lg shadow-md p-6 cursor-pointer" onclick="openTool('unicode')">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-language text-indigo-500 text-2xl mr-3"></i>
+                    <h3 class="text-lg font-semibold">Unicode转换</h3>
+                </div>
+                <p class="text-gray-600 text-sm">Unicode编码解码转换</p>
+            </div>
+
+            <!-- URL编码 -->
+            <div class="tool-card bg-white rounded-lg shadow-md p-6 cursor-pointer" onclick="openTool('url-encoder')">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-link text-yellow-500 text-2xl mr-3"></i>
+                    <h3 class="text-lg font-semibold">URL编码</h3>
+                </div>
+                <p class="text-gray-600 text-sm">URL编码解码工具</p>
+            </div>
+
+            <!-- WebSocket测试 -->
+            <div class="tool-card bg-white rounded-lg shadow-md p-6 cursor-pointer" onclick="openTool('websocket')">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-wifi text-teal-500 text-2xl mr-3"></i>
+                    <h3 class="text-lg font-semibold">WebSocket测试</h3>
+                </div>
+                <p class="text-gray-600 text-sm">WebSocket连接测试工具</p>
+            </div>
+
+            <!-- Crontab计算 -->
+            <div class="tool-card bg-white rounded-lg shadow-md p-6 cursor-pointer" onclick="openTool('crontab')">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-calendar-alt text-pink-500 text-2xl mr-3"></i>
+                    <h3 class="text-lg font-semibold">Crontab计算</h3>
+                </div>
+                <p class="text-gray-600 text-sm">Cron表达式生成与解析</p>
+            </div>
+
+            <!-- 代码对比 -->
+            <div class="tool-card bg-white rounded-lg shadow-md p-6 cursor-pointer" onclick="openTool('diff')">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-exchange-alt text-orange-500 text-2xl mr-3"></i>
+                    <h3 class="text-lg font-semibold">代码对比</h3>
+                </div>
+                <p class="text-gray-600 text-sm">文本代码差异对比工具</p>
+            </div>
+
+            <!-- MD5 Hash -->
+            <div class="tool-card bg-white rounded-lg shadow-md p-6 cursor-pointer" onclick="openTool('md5')">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-fingerprint text-cyan-500 text-2xl mr-3"></i>
+                    <h3 class="text-lg font-semibold">MD5 Hash</h3>
+                </div>
+                <p class="text-gray-600 text-sm">MD5哈希值生成工具</p>
+            </div>
+
+            <!-- 进制转换 -->
+            <div class="tool-card bg-white rounded-lg shadow-md p-6 cursor-pointer" onclick="openTool('base-converter')">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-calculator text-blue-600 text-2xl mr-3"></i>
+                    <h3 class="text-lg font-semibold">进制转换</h3>
+                </div>
+                <p class="text-gray-600 text-sm">数字进制转换工具</p>
+            </div>
+
+            <!-- JavaScript格式化 -->
+            <div class="tool-card bg-white rounded-lg shadow-md p-6 cursor-pointer" onclick="openTool('js-formatter')">
+                <div class="flex items-center mb-4">
+                    <i class="fab fa-js-square text-yellow-400 text-2xl mr-3"></i>
+                    <h3 class="text-lg font-semibold">JavaScript格式化</h3>
+                </div>
+                <p class="text-gray-600 text-sm">JavaScript代码格式化美化</p>
+            </div>
+
+            <!-- JSON XML转换 -->
+            <div class="tool-card bg-white rounded-lg shadow-md p-6 cursor-pointer" onclick="openTool('json-to-xml')">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-random text-green-600 text-2xl mr-3"></i>
+                    <h3 class="text-lg font-semibold">JSON XML转换</h3>
+                </div>
+                <p class="text-gray-600 text-sm">JSON与XML格式互转</p>
+            </div>
+
+            <!-- JSON YAML转换 -->
+            <div class="tool-card bg-white rounded-lg shadow-md p-6 cursor-pointer" onclick="openTool('json-to-yaml')">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-sync text-purple-600 text-2xl mr-3"></i>
+                    <h3 class="text-lg font-semibold">JSON YAML转换</h3>
+                </div>
+                <p class="text-gray-600 text-sm">JSON与YAML格式互转</p>
+            </div>
+
+            <!-- 二维码生成 -->
+            <div class="tool-card bg-white rounded-lg shadow-md p-6 cursor-pointer" onclick="openTool('qrcode')">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-qrcode text-gray-700 text-2xl mr-3"></i>
+                    <h3 class="text-lg font-semibold">二维码生成</h3>
+                </div>
+                <p class="text-gray-600 text-sm">在线二维码生成器</p>
+            </div>
+
+            <!-- 代码图片生成 -->
+            <div class="tool-card bg-white rounded-lg shadow-md p-6 cursor-pointer" onclick="openTool('code-to-image')">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-image text-indigo-600 text-2xl mr-3"></i>
+                    <h3 class="text-lg font-semibold">代码图片生成</h3>
+                </div>
+                <p class="text-gray-600 text-sm">将代码转换为精美图片</p>
+            </div>
+
+            <!-- 图片压缩 -->
+            <div class="tool-card bg-white rounded-lg shadow-md p-6 cursor-pointer" onclick="openTool('image-compressor')">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-compress text-red-600 text-2xl mr-3"></i>
+                    <h3 class="text-lg font-semibold">图片压缩</h3>
+                </div>
+                <p class="text-gray-600 text-sm">在线图片压缩优化</p>
+            </div>
+
+            <!-- XMind脑图 -->
+            <div class="tool-card bg-white rounded-lg shadow-md p-6 cursor-pointer" onclick="openTool('mindmap')">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-sitemap text-teal-600 text-2xl mr-3"></i>
+                    <h3 class="text-lg font-semibold">XMind脑图</h3>
+                </div>
+                <p class="text-gray-600 text-sm">在线思维导图制作</p>
+            </div>
+
+            <!-- RSA加密 -->
+            <div class="tool-card bg-white rounded-lg shadow-md p-6 cursor-pointer" onclick="openTool('rsa')">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-key text-yellow-600 text-2xl mr-3"></i>
+                    <h3 class="text-lg font-semibold">RSA加密</h3>
+                </div>
+                <p class="text-gray-600 text-sm">RSA加密解密工具</p>
+            </div>
+
+            <!-- AES加密 -->
+            <div class="tool-card bg-white rounded-lg shadow-md p-6 cursor-pointer" onclick="openTool('aes')">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-shield-alt text-blue-700 text-2xl mr-3"></i>
+                    <h3 class="text-lg font-semibold">AES加密</h3>
+                </div>
+                <p class="text-gray-600 text-sm">AES加密解密工具</p>
+            </div>
+
+            <!-- DES加密 -->
+            <div class="tool-card bg-white rounded-lg shadow-md p-6 cursor-pointer" onclick="openTool('des')">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-lock-open text-green-700 text-2xl mr-3"></i>
+                    <h3 class="text-lg font-semibold">DES加密</h3>
+                </div>
+                <p class="text-gray-600 text-sm">DES加密解密工具</p>
+            </div>
+
+            <!-- 在线代码运行 -->
+            <div class="tool-card bg-white rounded-lg shadow-md p-6 cursor-pointer" onclick="openTool('code-runner')">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-play text-purple-700 text-2xl mr-3"></i>
+                    <h3 class="text-lg font-semibold">在线代码运行</h3>
+                </div>
+                <p class="text-gray-600 text-sm">在线代码编辑运行环境</p>
+            </div>
+
+            <!-- 随机密码生成 -->
+            <div class="tool-card bg-white rounded-lg shadow-md p-6 cursor-pointer" onclick="openTool('password-generator')">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-dice text-orange-600 text-2xl mr-3"></i>
+                    <h3 class="text-lg font-semibold">随机密码生成</h3>
+                </div>
+                <p class="text-gray-600 text-sm">安全随机密码生成器</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function openTool(toolName) {
+            window.open(`tools/${toolName}.html`, '_blank');
+        }
+    </script>
+</body>
+</html>

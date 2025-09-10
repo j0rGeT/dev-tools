@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JSON/XML转换器 - 工具箱</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
+    <style>
+        .code-editor {
+            font-family: 'Courier New', 'Monaco', 'Menlo', monospace;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+        .syntax-highlight {
+            background-color: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 0.375rem;
+            padding: 1rem;
+        }
+        .error-highlight {
+            border-color: #dc3545;
+            background-color: #f8d7da;
+        }
+        .success-highlight {
+            border-color: #28a745;
+            background-color: #d4edda;
+        }
+        .tree-view {
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+        .tree-item {
+            padding: 2px 0;
+            white-space: nowrap;
+        }
+        .tree-key {
+            color: #0066cc;
+            font-weight: bold;
+        }
+        .tree-value {
+            color: #666;
+        }
+        .tree-string {
+            color: #d14;
+        }
+        .tree-number {
+            color: #099;
+        }
+        .tree-boolean {
+            color: #0066cc;
+        }
+        .tree-null {
+            color: #999;
+            font-style: italic;
+        }
+        .indent-1 { margin-left: 20px; }
+        .indent-2 { margin-left: 40px; }
+        .indent-3 { margin-left: 60px; }
+        .indent-4 { margin-left: 80px; }
+        .indent-5 { margin-left: 100px; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="bg-white rounded-lg shadow-lg p-6">
+            <div class="flex items-center justify-between mb-6">
+                <div class="flex items-center">
+                    <i class="fas fa-exchange-alt text-3xl text-blue-500 mr-3"></i>
+                    <h1 class="text-2xl font-bold text-gray-800">JSON/XML转换器</h1>
+                </div>
+                <button onclick="window.close()" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+
+            <!-- 转换控制 -->
+            <div class="mb-6 p-4 bg-gray-50 rounded-lg">
+                <div class="flex flex-wrap items-center justify-center gap-4 mb-4">
+                    <button onclick="convertJSONToXML()" class="px-6 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600">
+                        <i class="fas fa-arrow-right mr-2"></i>JSON → XML
+                    </button>
+                    <button onclick="convertXMLToJSON()" class="px-6 py-2 bg-green-500 text-white rounded-md hover:bg-green-600">
+                        <i class="fas fa-arrow-left mr-2"></i>XML → JSON
+                    </button>
+                    <button onclick="swapContent()" class="px-4 py-2 bg-purple-500 text-white rounded-md hover:bg-purple-600">
+                        <i class="fas fa-exchange-alt mr-2"></i>交换内容
+                    </button>
+                    <button onclick="clearAll()" class="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600">
+                        <i class="fas fa-trash mr-2"></i>清空
+                    </button>
+                </div>
+                
+                <!-- 转换选项 -->
+                <div class="grid md:grid-cols-2 gap-6">
+                    <div>
+                        <h4 class="font-medium mb-3">JSON → XML 选项</h4>
+                        <div class="space-y-2 text-sm">
+                            <div class="flex items-center">
+                                <input type="text" id="rootElement" value="root" placeholder="根元素名称"
+                                       class="flex-1 px-3 py-1 border border-gray-300 rounded-md mr-2">
+                                <label class="text-gray-600">根元素名称</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="prettyPrintXML" checked class="mr-2">
+                                <label>格式化输出</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="includeDeclaration" checked class="mr-2">
+                                <label>包含XML声明</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="convertArrays" checked class="mr-2">
+                                <label>处理数组元素</label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h4 class="font-medium mb-3">XML → JSON 选项</h4>
+                        <div class="space-y-2 text-sm">
+                            <div class="flex items-center">
+                                <input type="checkbox" id="ignoreAttributes" class="mr-2">
+                                <label>忽略属性</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="mergeAttribs" class="mr-2">
+                                <label>合并属性到内容</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="prettyPrintJSON" checked class="mr-2">
+                                <label>格式化输出</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="parseNumbers" checked class="mr-2">
+                                <label>解析数字类型</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 输入输出区域 -->
+            <div class="grid md:grid-cols-2 gap-6">
+                <!-- 输入区域 -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="text-lg font-semibold text-gray-800">输入</h3>
+                        <div class="flex gap-2">
+                            <select id="inputFormat" class="px-3 py-1 border border-gray-300 rounded-md text-sm">
+                                <option value="json">JSON</option>
+                                <option value="xml">XML</option>
+                            </select>
+                            <button onclick="loadSample()" class="px-3 py-1 bg-green-500 text-white rounded text-sm hover:bg-green-600">
+                                <i class="fas fa-file-code mr-1"></i>示例
+                            </button>
+                            <button onclick="validateInput()" class="px-3 py-1 bg-yellow-500 text-white rounded text-sm hover:bg-yellow-600">
+                                <i class="fas fa-check mr-1"></i>验证
+                            </button>
+                            <input type="file" id="inputFile" class="hidden" accept=".json,.xml" onchange="loadFile(event)">
+                            <button onclick="document.getElementById('inputFile').click()" class="px-3 py-1 bg-blue-500 text-white rounded text-sm hover:bg-blue-600">
+                                <i class="fas fa-upload mr-1"></i>导入
+                            </button>
+                        </div>
+                    </div>
+                    <div class="relative">
+                        <textarea id="inputContent" 
+                                  class="w-full h-96 p-4 border border-gray-300 rounded-md code-editor resize-none"
+                                  placeholder="输入JSON或XML内容..."></textarea>
+                        <div id="inputStatus" class="absolute top-2 right-2 px-2 py-1 rounded text-xs font-medium hidden">
+                        </div>
+                    </div>
+                    <div class="mt-2 text-sm text-gray-600" id="inputStats">
+                        字符数: 0, 行数: 0
+                    </div>
+                </div>
+
+                <!-- 输出区域 -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="text-lg font-semibold text-gray-800">输出</h3>
+                        <div class="flex gap-2">
+                            <select id="outputFormat" class="px-3 py-1 border border-gray-300 rounded-md text-sm">
+                                <option value="xml">XML</option>
+                                <option value="json">JSON</option>
+                            </select>
+                            <button onclick="copyOutput()" class="px-3 py-1 bg-green-500 text-white rounded text-sm hover:bg-green-600">
+                                <i class="fas fa-copy mr-1"></i>复制
+                            </button>
+                            <button onclick="downloadOutput()" class="px-3 py-1 bg-purple-500 text-white rounded text-sm hover:bg-purple-600">
+                                <i class="fas fa-download mr-1"></i>下载
+                            </button>
+                        </div>
+                    </div>
+                    <div class="relative">
+                        <textarea id="outputContent" 
+                                  class="w-full h-96 p-4 border border-gray-300 rounded-md code-editor resize-none"
+                                  readonly
+                                  placeholder="转换结果将显示在这里..."></textarea>
+                        <div id="outputStatus" class="absolute top-2 right-2 px-2 py-1 rounded text-xs font-medium hidden">
+                        </div>
+                    </div>
+                    <div class="mt-2 text-sm text-gray-600" id="outputStats">
+                        字符数: 0, 行数: 0
+                    </div>
+                </div>
+            </div>
+
+            <!-- 转换日志 -->
+            <div class="mt-6">
+                <h3 class="text-lg font-semibold text-gray-800 mb-4">转换日志</h3>
+                <div id="conversionLog" class="bg-gray-50 border border-gray-200 rounded-md p-4 h-32 overflow-y-auto text-sm">
+                    <div class="text-gray-500">准备进行转换...</div>
+                </div>
+            </div>
+
+            <!-- 数据结构预览 -->
+            <div class="mt-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-semibold text-gray-800">数据结构预览</h3>
+                    <button onclick="toggleTreeView()" class="px-3 py-1 bg-indigo-500 text-white rounded text-sm hover:bg-indigo-600">
+                        <i class="fas fa-sitemap mr-1"></i>树形视图
+                    </button>
+                </div>
+                <div id="dataPreview" class="bg-gray-50 border border-gray-200 rounded-md p-4 h-64 overflow-auto">
+                    <div class="text-gray-500 text-center py-8">
+                        <i class="fas fa-project-diagram text-2xl mb-2"></i>
+                        <p>输入有效数据后将显示结构预览</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 使用说明 -->
+            <div class="mt-8 p-4 bg-blue-50 rounded-lg">
+                <h3 class="text-lg font-semibold mb-3">使用说明</h3>
+                <div class="text-sm text-gray-700 space-y-2">
+                    <p><strong>支持的转换:</strong></p>
+                    <ul class="list-disc list-inside ml-4 space-y-1">
+                        <li>JSON格式转换为标准XML格式</li>
+                        <li>XML格式转换为JSON对象</li>
+                        <li>支持嵌套对象和数组的双向转换</li>
+                        <li>自动处理XML属性和命名空间</li>
+                    </ul>
+                    <p><strong>高级功能:</strong></p>
+                    <ul class="list-disc list-inside ml-4 space-y-1">
+                        <li>可自定义XML根元素名称和转换选项</li>
+                        <li>实时数据验证和语法检查</li>
+                        <li>数据结构树形预览</li>
+                        <li>批量处理和文件导入导出</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 监听输入变化
+        document.getElementById('inputContent').addEventListener('input', updateInputStats);
+
+        // 更新输入统计
+        function updateInputStats() {
+            const content = document.getElementById('inputContent').value;
+            const lines = content ? content.split('\n').length : 0;
+            const chars = content.length;
+            document.getElementById('inputStats').textContent = `字符数: ${chars}, 行数: ${lines}`;
+        }
+
+        // 更新输出统计
+        function updateOutputStats() {
+            const content = document.getElementById('outputContent').value;
+            const lines = content ? content.split('\n').length : 0;
+            const chars = content.length;
+            document.getElementById('outputStats').textContent = `字符数: ${chars}, 行数: ${lines}`;
+        }
+
+        // JSON转XML
+        function convertJSONToXML() {
+            const input = document.getElementById('inputContent').value.trim();
+            if (!input) {
+                showStatus('请输入JSON内容', 'error');
+                return;
+            }
+
+            try {
+                const jsonData = JSON.parse(input);
+                const options = {
+                    rootElement: document.getElementById('rootElement').value || 'root',
+                    prettyPrint: document.getElementById('prettyPrintXML').checked,
+                    includeDeclaration: document.getElementById('includeDeclaration').checked,
+                    convertArrays: document.getElementById('convertArrays').checked
+                };
+
+                const xmlResult = jsonToXML(jsonData, options);
+                document.getElementById('outputContent').value = xmlResult;
+                document.getElementById('outputFormat').value = 'xml';
+                
+                updateOutputStats();
+                showStatus('JSON转XML成功', 'success');
+                logConversion('JSON → XML', '成功');
+                updateDataPreview(jsonData, 'json');
+
+            } catch (error) {
+                showStatus('JSON解析失败: ' + error.message, 'error');
+                logConversion('JSON → XML', '失败: ' + error.message);
+            }
+        }
+
+        // XML转JSON
+        function convertXMLToJSON() {
+            const input = document.getElementById('inputContent').value.trim();
+            if (!input) {
+                showStatus('请输入XML内容', 'error');
+                return;
+            }
+
+            try {
+                const options = {
+                    ignoreAttributes: document.getElementById('ignoreAttributes').checked,
+                    mergeAttribs: document.getElementById('mergeAttribs').checked,
+                    prettyPrint: document.getElementById('prettyPrintJSON').checked,
+                    parseNumbers: document.getElementById('parseNumbers').checked
+                };
+
+                const jsonResult = xmlToJSON(input, options);
+                const outputText = options.prettyPrint ? 
+                    JSON.stringify(jsonResult, null, 2) : 
+                    JSON.stringify(jsonResult);
+
+                document.getElementById('outputContent').value = outputText;
+                document.getElementById('outputFormat').value = 'json';
+                
+                updateOutputStats();
+                showStatus('XML转JSON成功', 'success');
+                logConversion('XML → JSON', '成功');
+                updateDataPreview(jsonResult, 'json');
+
+            } catch (error) {
+                showStatus('XML解析失败: ' + error.message, 'error');
+                logConversion('XML → JSON', '失败: ' + error.message);
+            }
+        }
+
+        // JSON转XML核心函数
+        function jsonToXML(obj, options, depth = 0) {
+            const indent = options.prettyPrint ? '  '.repeat(depth) : '';
+            const newline = options.prettyPrint ? '\n' : '';
+            
+            if (depth === 0) {
+                let result = '';
+                if (options.includeDeclaration) {
+                    result += '<?xml version="1.0" encoding="UTF-8"?>' + newline;
+                }
+                result += `${indent}<${options.rootElement}>${newline}`;
+                result += processObject(obj, depth + 1);
+                result += `${indent}</${options.rootElement}>`;
+                return result;
+            }
+            
+            return processObject(obj, depth);
+
+            function processObject(data, currentDepth) {
+                const currentIndent = options.prettyPrint ? '  '.repeat(currentDepth) : '';
+                let result = '';
+
+                if (Array.isArray(data)) {
+                    if (options.convertArrays) {
+                        data.forEach(item => {
+                            result += `${currentIndent}<item>${newline}`;
+                            result += processValue(item, currentDepth + 1);
+                            result += `${currentIndent}</item>${newline}`;
+                        });
+                    } else {
+                        result += processValue(data.join(', '), currentDepth);
+                    }
+                } else if (typeof data === 'object' && data !== null) {
+                    for (const [key, value] of Object.entries(data)) {
+                        const safeKey = key.replace(/[^a-zA-Z0-9_-]/g, '_');
+                        result += `${currentIndent}<${safeKey}>${newline}`;
+                        result += processValue(value, currentDepth + 1);
+                        result += `${currentIndent}</${safeKey}>${newline}`;
+                    }
+                } else {
+                    result += processValue(data, currentDepth);
+                }
+                
+                return result;
+            }
+
+            function processValue(value, currentDepth) {
+                const currentIndent = options.prettyPrint ? '  '.repeat(currentDepth) : '';
+                
+                if (Array.isArray(value)) {
+                    return processObject(value, currentDepth);
+                } else if (typeof value === 'object' && value !== null) {
+                    return processObject(value, currentDepth);
+                } else {
+                    const escapedValue = String(value)
+                        .replace(/&/g, '&amp;')
+                        .replace(/</g, '&lt;')
+                        .replace(/>/g, '&gt;')
+                        .replace(/"/g, '&quot;')
+                        .replace(/'/g, '&apos;');
+                    return `${currentIndent}${escapedValue}${newline}`;
+                }
+            }
+        }
+
+        // XML转JSON核心函数
+        function xmlToJSON(xmlString, options) {
+            const parser = new DOMParser();
+            const xmlDoc = parser.parseFromString(xmlString, 'text/xml');
+            
+            // 检查解析错误
+            const parserError = xmlDoc.querySelector('parsererror');
+            if (parserError) {
+                throw new Error('XML解析失败: ' + parserError.textContent);
+            }
+
+            return processXMLNode(xmlDoc.documentElement);
+
+            function processXMLNode(node) {
+                const result = {};
+                
+                // 处理属性
+                if (node.attributes && node.attributes.length > 0 && !options.ignoreAttributes) {
+                    if (options.mergeAttribs) {
+                        for (let attr of node.attributes) {
+                            result[`@${attr.name}`] = parseValue(attr.value);
+                        }
+                    } else {
+                        result['@attributes'] = {};
+                        for (let attr of node.attributes) {
+                            result['@attributes'][attr.name] = parseValue(attr.value);
+                        }
+                    }
+                }
+
+                // 处理子节点
+                const children = Array.from(node.childNodes);
+                const textContent = node.textContent?.trim();
+                
+                if (children.length === 0 || (children.length === 1 && children[0].nodeType === 3)) {
+                    // 叶子节点或只有文本内容
+                    if (textContent) {
+                        if (Object.keys(result).length > 0) {
+                            result['#text'] = parseValue(textContent);
+                        } else {
+                            return parseValue(textContent);
+                        }
+                    } else if (Object.keys(result).length === 0) {
+                        return null;
+                    }
+                } else {
+                    // 处理子元素
+                    const elementNodes = children.filter(child => child.nodeType === 1);
+                    const groupedElements = {};
+                    
+                    elementNodes.forEach(child => {
+                        const childName = child.tagName;
+                        if (!groupedElements[childName]) {
+                            groupedElements[childName] = [];
+                        }
+                        groupedElements[childName].push(processXMLNode(child));
+                    });
+                    
+                    // 将单个元素转换为直接值，多个元素保持数组
+                    for (const [name, elements] of Object.entries(groupedElements)) {
+                        if (elements.length === 1) {
+                            result[name] = elements[0];
+                        } else {
+                            result[name] = elements;
+                        }
+                    }
+                }
+
+                return result;
+            }
+
+            function parseValue(value) {
+                if (!options.parseNumbers) {
+                    return value;
+                }
+                
+                // 尝试解析为数字
+                if (/^\d+$/.test(value)) {
+                    return parseInt(value, 10);
+                } else if (/^\d*\.\d+$/.test(value)) {
+                    return parseFloat(value);
+                } else if (value.toLowerCase() === 'true') {
+                    return true;
+                } else if (value.toLowerCase() === 'false') {
+                    return false;
+                } else if (value.toLowerCase() === 'null') {
+                    return null;
+                }
+                
+                return value;
+            }
+        }
+
+        // 验证输入
+        function validateInput() {
+            const input = document.getElementById('inputContent').value.trim();
+            const format = document.getElementById('inputFormat').value;
+            
+            if (!input) {
+                showStatus('请输入内容', 'error');
+                return false;
+            }
+
+            try {
+                if (format === 'json') {
+                    JSON.parse(input);
+                    showStatus('JSON格式有效', 'success');
+                } else {
+                    const parser = new DOMParser();
+                    const xmlDoc = parser.parseFromString(input, 'text/xml');
+                    const parserError = xmlDoc.querySelector('parsererror');
+                    if (parserError) {
+                        throw new Error('XML解析失败');
+                    }
+                    showStatus('XML格式有效', 'success');
+                }
+                return true;
+            } catch (error) {
+                showStatus(`${format.toUpperCase()}格式无效: ${error.message}`, 'error');
+                return false;
+            }
+        }
+
+        // 加载示例
+        function loadSample() {
+            const format = document.getElementById('inputFormat').value;
+            
+            if (format === 'json') {
+                const sampleJSON = {
+                    "users": [
+                        {
+                            "id": 1,
+                            "name": "张三",
+                            "email": "zhangsan@example.com",
+                            "profile": {
+                                "age": 25,
+                                "city": "北京",
+                                "hobbies": ["读书", "游泳", "编程"]
+                            }
+                        },
+                        {
+                            "id": 2,
+                            "name": "李四",
+                            "email": "lisi@example.com",
+                            "profile": {
+                                "age": 30,
+                                "city": "上海",
+                                "hobbies": ["旅行", "摄影"]
+                            }
+                        }
+                    ],
+                    "total": 2,
+                    "success": true
+                };
+                document.getElementById('inputContent').value = JSON.stringify(sampleJSON, null, 2);
+            } else {
+                const sampleXML = `<?xml version="1.0" encoding="UTF-8"?>
+<bookstore>
+    <book id="1" category="fiction">
+        <title>三国演义</title>
+        <author>罗贯中</author>
+        <price currency="CNY">29.99</price>
+        <description>中国古典四大名著之一</description>
+    </book>
+    <book id="2" category="science">
+        <title>计算机程序设计艺术</title>
+        <author>Donald E. Knuth</author>
+        <price currency="USD">79.99</price>
+        <description>计算机科学经典教材</description>
+    </book>
+</bookstore>`;
+                document.getElementById('inputContent').value = sampleXML;
+            }
+            
+            updateInputStats();
+            showStatus('示例数据已加载', 'success');
+        }
+
+        // 文件导入
+        function loadFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                document.getElementById('inputContent').value = e.target.result;
+                updateInputStats();
+                
+                // 自动检测格式
+                const content = e.target.result.trim();
+                if (content.startsWith('{') || content.startsWith('[')) {
+                    document.getElementById('inputFormat').value = 'json';
+                } else if (content.startsWith('<?xml') || content.startsWith('<')) {
+                    document.getElementById('inputFormat').value = 'xml';
+                }
+                
+                showStatus('文件导入成功', 'success');
+                logConversion('文件导入', file.name);
+            };
+            reader.readAsText(file);
+        }
+
+        // 复制输出
+        function copyOutput() {
+            const output = document.getElementById('outputContent').value;
+            if (!output) {
+                showStatus('没有内容可复制', 'error');
+                return;
+            }
+
+            navigator.clipboard.writeText(output).then(() => {
+                showStatus('已复制到剪贴板', 'success');
+            }).catch(() => {
+                showStatus('复制失败', 'error');
+            });
+        }
+
+        // 下载输出
+        function downloadOutput() {
+            const output = document.getElementById('outputContent').value;
+            const format = document.getElementById('outputFormat').value;
+            
+            if (!output) {
+                showStatus('没有内容可下载', 'error');
+                return;
+            }
+
+            const blob = new Blob([output], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `converted.${format}`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showStatus('文件下载完成', 'success');
+        }
+
+        // 交换内容
+        function swapContent() {
+            const input = document.getElementById('inputContent').value;
+            const output = document.getElementById('outputContent').value;
+            
+            if (!output) {
+                showStatus('没有输出内容可交换', 'error');
+                return;
+            }
+
+            document.getElementById('inputContent').value = output;
+            document.getElementById('outputContent').value = input;
+            
+            // 交换格式选择
+            const inputFormat = document.getElementById('inputFormat').value;
+            const outputFormat = document.getElementById('outputFormat').value;
+            document.getElementById('inputFormat').value = outputFormat;
+            document.getElementById('outputFormat').value = inputFormat;
+            
+            updateInputStats();
+            updateOutputStats();
+            showStatus('内容已交换', 'success');
+        }
+
+        // 清空所有
+        function clearAll() {
+            document.getElementById('inputContent').value = '';
+            document.getElementById('outputContent').value = '';
+            updateInputStats();
+            updateOutputStats();
+            clearStatus();
+            document.getElementById('conversionLog').innerHTML = '<div class="text-gray-500">准备进行转换...</div>';
+            document.getElementById('dataPreview').innerHTML = `
+                <div class="text-gray-500 text-center py-8">
+                    <i class="fas fa-project-diagram text-2xl mb-2"></i>
+                    <p>输入有效数据后将显示结构预览</p>
+                </div>
+            `;
+        }
+
+        // 显示状态
+        function showStatus(message, type) {
+            const statusEl = document.getElementById('outputStatus');
+            statusEl.textContent = message;
+            statusEl.className = `absolute top-2 right-2 px-2 py-1 rounded text-xs font-medium ${
+                type === 'success' ? 'bg-green-200 text-green-800' :
+                type === 'error' ? 'bg-red-200 text-red-800' :
+                'bg-yellow-200 text-yellow-800'
+            }`;
+            statusEl.classList.remove('hidden');
+            
+            setTimeout(() => {
+                statusEl.classList.add('hidden');
+            }, 3000);
+        }
+
+        // 清除状态
+        function clearStatus() {
+            document.getElementById('outputStatus').classList.add('hidden');
+        }
+
+        // 记录转换日志
+        function logConversion(operation, result) {
+            const logEl = document.getElementById('conversionLog');
+            const timestamp = new Date().toLocaleTimeString();
+            const logEntry = `[${timestamp}] ${operation}: ${result}`;
+            
+            const newLog = document.createElement('div');
+            newLog.textContent = logEntry;
+            newLog.className = result.includes('成功') ? 'text-green-600' : 
+                              result.includes('失败') ? 'text-red-600' : 'text-gray-600';
+            
+            logEl.appendChild(newLog);
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        // 更新数据预览
+        function updateDataPreview(data, format) {
+            const previewEl = document.getElementById('dataPreview');
+            
+            try {
+                const treeHtml = generateTreeView(data, format);
+                previewEl.innerHTML = treeHtml;
+            } catch (error) {
+                previewEl.innerHTML = `<div class="text-red-500">预览生成失败: ${error.message}</div>`;
+            }
+        }
+
+        // 生成树形视图
+        function generateTreeView(data, format, depth = 0) {
+            if (depth > 5) return '<div class="text-gray-500">...</div>'; // 防止无限递归
+            
+            const indentClass = `indent-${Math.min(depth, 5)}`;
+            let html = '';
+
+            if (Array.isArray(data)) {
+                html += `<div class="${indentClass}">`;
+                html += `<span class="tree-key">[Array(${data.length})]</span>`;
+                html += '</div>';
+                
+                data.slice(0, 5).forEach((item, index) => {
+                    html += `<div class="indent-${Math.min(depth + 1, 5)}">`;
+                    html += `<span class="tree-key">[${index}]:</span> `;
+                    if (typeof item === 'object' && item !== null) {
+                        html += '</div>';
+                        html += generateTreeView(item, format, depth + 1);
+                    } else {
+                        html += formatValue(item);
+                        html += '</div>';
+                    }
+                });
+                
+                if (data.length > 5) {
+                    html += `<div class="indent-${Math.min(depth + 1, 5)} text-gray-500">... ${data.length - 5} more items</div>`;
+                }
+                
+            } else if (typeof data === 'object' && data !== null) {
+                const keys = Object.keys(data);
+                html += `<div class="${indentClass}">`;
+                html += `<span class="tree-key">{Object}</span>`;
+                html += '</div>';
+                
+                keys.slice(0, 10).forEach(key => {
+                    html += `<div class="indent-${Math.min(depth + 1, 5)}">`;
+                    html += `<span class="tree-key">${key}:</span> `;
+                    
+                    const value = data[key];
+                    if (typeof value === 'object' && value !== null) {
+                        html += '</div>';
+                        html += generateTreeView(value, format, depth + 1);
+                    } else {
+                        html += formatValue(value);
+                        html += '</div>';
+                    }
+                });
+                
+                if (keys.length > 10) {
+                    html += `<div class="indent-${Math.min(depth + 1, 5)} text-gray-500">... ${keys.length - 10} more properties</div>`;
+                }
+                
+            } else {
+                html += `<div class="${indentClass}">`;
+                html += formatValue(data);
+                html += '</div>';
+            }
+
+            return html;
+        }
+
+        // 格式化值显示
+        function formatValue(value) {
+            if (typeof value === 'string') {
+                return `<span class="tree-string">"${value}"</span>`;
+            } else if (typeof value === 'number') {
+                return `<span class="tree-number">${value}</span>`;
+            } else if (typeof value === 'boolean') {
+                return `<span class="tree-boolean">${value}</span>`;
+            } else if (value === null) {
+                return `<span class="tree-null">null</span>`;
+            } else {
+                return `<span class="tree-value">${String(value)}</span>`;
+            }
+        }
+
+        // 切换树形视图
+        function toggleTreeView() {
+            const previewEl = document.getElementById('dataPreview');
+            if (previewEl.classList.contains('tree-view')) {
+                previewEl.classList.remove('tree-view');
+            } else {
+                previewEl.classList.add('tree-view');
+            }
+        }
+
+        // 初始化
+        updateInputStats();
+        updateOutputStats();
+    </script>
+</body>
+</html>

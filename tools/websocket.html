@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket测试工具 - 工具箱</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .message-log {
+            font-family: 'Courier New', 'Monaco', 'Menlo', monospace;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+        .message-item {
+            padding: 8px 12px;
+            margin: 2px 0;
+            border-radius: 4px;
+            border-left: 4px solid;
+        }
+        .message-sent {
+            background-color: #e3f2fd;
+            border-left-color: #2196f3;
+        }
+        .message-received {
+            background-color: #e8f5e8;
+            border-left-color: #4caf50;
+        }
+        .message-system {
+            background-color: #fff3e0;
+            border-left-color: #ff9800;
+        }
+        .message-error {
+            background-color: #ffebee;
+            border-left-color: #f44336;
+        }
+        .status-connected {
+            color: #4caf50;
+        }
+        .status-connecting {
+            color: #ff9800;
+        }
+        .status-disconnected {
+            color: #f44336;
+        }
+        .connection-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        .indicator-connected {
+            background-color: #4caf50;
+            animation: pulse 2s infinite;
+        }
+        .indicator-connecting {
+            background-color: #ff9800;
+            animation: blink 1s infinite;
+        }
+        .indicator-disconnected {
+            background-color: #f44336;
+        }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(76, 175, 80, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(76, 175, 80, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(76, 175, 80, 0); }
+        }
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0.3; }
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 1rem;
+        }
+        .preset-item {
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .preset-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        .json-editor {
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="bg-white rounded-lg shadow-lg p-6">
+            <div class="flex items-center justify-between mb-6">
+                <div class="flex items-center">
+                    <i class="fas fa-plug text-3xl text-blue-500 mr-3"></i>
+                    <h1 class="text-2xl font-bold text-gray-800">WebSocket测试工具</h1>
+                </div>
+                <button onclick="window.close()" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+
+            <!-- 连接配置 -->
+            <div class="grid md:grid-cols-2 gap-6 mb-6">
+                <!-- 连接设置 -->
+                <div class="bg-gray-50 rounded-lg p-4">
+                    <h3 class="text-lg font-semibold mb-4 flex items-center">
+                        <i class="fas fa-cog mr-2"></i>连接设置
+                    </h3>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">WebSocket URL</label>
+                            <div class="flex">
+                                <input type="text" id="wsUrl" 
+                                       value="wss://echo.websocket.org"
+                                       class="flex-1 px-3 py-2 border border-gray-300 rounded-l-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                       placeholder="wss://example.com/websocket">
+                                <button onclick="loadPresets()" class="px-3 py-2 bg-gray-200 border border-l-0 border-gray-300 rounded-r-md hover:bg-gray-300">
+                                    <i class="fas fa-list"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">协议</label>
+                                <select id="wsProtocol" class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                                    <option value="">默认</option>
+                                    <option value="chat">chat</option>
+                                    <option value="echo-protocol">echo-protocol</option>
+                                    <option value="custom">自定义</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">重连间隔(秒)</label>
+                                <input type="number" id="reconnectInterval" value="5" min="1" max="60"
+                                       class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center space-x-4">
+                                <label class="flex items-center">
+                                    <input type="checkbox" id="autoReconnect" class="mr-2">
+                                    <span class="text-sm">自动重连</span>
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" id="showTimestamp" checked class="mr-2">
+                                    <span class="text-sm">显示时间戳</span>
+                                </label>
+                            </div>
+                            <div id="connectionStatus" class="flex items-center text-sm font-medium status-disconnected">
+                                <span class="connection-indicator indicator-disconnected"></span>
+                                已断开
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 连接统计 -->
+                <div class="bg-gray-50 rounded-lg p-4">
+                    <h3 class="text-lg font-semibold mb-4 flex items-center">
+                        <i class="fas fa-chart-line mr-2"></i>连接统计
+                    </h3>
+                    
+                    <div class="stats-grid text-center">
+                        <div class="bg-white p-3 rounded-md">
+                            <div class="text-2xl font-bold text-blue-600" id="statSent">0</div>
+                            <div class="text-xs text-gray-600">已发送</div>
+                        </div>
+                        <div class="bg-white p-3 rounded-md">
+                            <div class="text-2xl font-bold text-green-600" id="statReceived">0</div>
+                            <div class="text-xs text-gray-600">已接收</div>
+                        </div>
+                        <div class="bg-white p-3 rounded-md">
+                            <div class="text-2xl font-bold text-orange-600" id="statConnections">0</div>
+                            <div class="text-xs text-gray-600">连接次数</div>
+                        </div>
+                        <div class="bg-white p-3 rounded-md">
+                            <div class="text-2xl font-bold text-purple-600" id="statUptime">00:00</div>
+                            <div class="text-xs text-gray-600">连接时长</div>
+                        </div>
+                        <div class="bg-white p-3 rounded-md">
+                            <div class="text-2xl font-bold text-red-600" id="statErrors">0</div>
+                            <div class="text-xs text-gray-600">错误次数</div>
+                        </div>
+                        <div class="bg-white p-3 rounded-md">
+                            <div class="text-2xl font-bold text-gray-600" id="statLatency">0ms</div>
+                            <div class="text-xs text-gray-600">延迟</div>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 pt-4 border-t border-gray-200">
+                        <button onclick="resetStats()" class="w-full px-3 py-2 bg-red-500 text-white rounded-md hover:bg-red-600 text-sm">
+                            <i class="fas fa-redo mr-2"></i>重置统计
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 连接控制 -->
+            <div class="flex items-center justify-center gap-4 mb-6 p-4 bg-gray-50 rounded-lg">
+                <button id="connectBtn" onclick="toggleConnection()" class="px-6 py-3 bg-green-500 text-white rounded-md hover:bg-green-600 font-medium">
+                    <i class="fas fa-play mr-2"></i>连接
+                </button>
+                <button onclick="clearLog()" class="px-4 py-3 bg-orange-500 text-white rounded-md hover:bg-orange-600">
+                    <i class="fas fa-broom mr-2"></i>清空日志
+                </button>
+                <button onclick="exportLog()" class="px-4 py-3 bg-blue-500 text-white rounded-md hover:bg-blue-600">
+                    <i class="fas fa-download mr-2"></i>导出日志
+                </button>
+                <button onclick="saveSession()" class="px-4 py-3 bg-purple-500 text-white rounded-md hover:bg-purple-600">
+                    <i class="fas fa-save mr-2"></i>保存会话
+                </button>
+            </div>
+
+            <!-- 消息发送区域 -->
+            <div class="grid md:grid-cols-2 gap-6 mb-6">
+                <!-- 消息编辑器 -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="text-lg font-semibold">消息编辑器</h3>
+                        <div class="flex gap-2">
+                            <select id="messageType" class="px-3 py-1 border border-gray-300 rounded-md text-sm">
+                                <option value="text">纯文本</option>
+                                <option value="json">JSON</option>
+                                <option value="binary">二进制</option>
+                            </select>
+                            <button onclick="formatMessage()" class="px-3 py-1 bg-yellow-500 text-white rounded text-sm hover:bg-yellow-600">
+                                <i class="fas fa-magic mr-1"></i>格式化
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <textarea id="messageInput" 
+                              class="w-full h-32 p-3 border border-gray-300 rounded-md json-editor resize-none"
+                              placeholder="输入要发送的消息..."
+                              spellcheck="false"></textarea>
+                    
+                    <div class="flex items-center justify-between mt-2">
+                        <div class="text-sm text-gray-600">
+                            字符数: <span id="messageLength">0</span>
+                        </div>
+                        <button onclick="sendMessage()" class="px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                            <i class="fas fa-paper-plane mr-2"></i>发送消息
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 快速消息模板 -->
+                <div>
+                    <h3 class="text-lg font-semibold mb-2">快速消息模板</h3>
+                    <div class="space-y-2 max-h-40 overflow-y-auto">
+                        <div class="preset-item bg-gray-50 p-3 rounded-md hover:bg-gray-100" onclick="useTemplate('ping')">
+                            <div class="font-medium text-sm">Ping测试</div>
+                            <div class="text-xs text-gray-600 truncate">{"type": "ping", "timestamp": "..."}</div>
+                        </div>
+                        <div class="preset-item bg-gray-50 p-3 rounded-md hover:bg-gray-100" onclick="useTemplate('auth')">
+                            <div class="font-medium text-sm">身份验证</div>
+                            <div class="text-xs text-gray-600 truncate">{"type": "auth", "token": "your-token"}</div>
+                        </div>
+                        <div class="preset-item bg-gray-50 p-3 rounded-md hover:bg-gray-100" onclick="useTemplate('subscribe')">
+                            <div class="font-medium text-sm">订阅频道</div>
+                            <div class="text-xs text-gray-600 truncate">{"type": "subscribe", "channel": "..."}</div>
+                        </div>
+                        <div class="preset-item bg-gray-50 p-3 rounded-md hover:bg-gray-100" onclick="useTemplate('custom')">
+                            <div class="font-medium text-sm">自定义消息</div>
+                            <div class="text-xs text-gray-600 truncate">{"message": "Hello WebSocket!"}</div>
+                        </div>
+                    </div>
+                    
+                    <button onclick="addTemplate()" class="w-full mt-3 px-3 py-2 border-2 border-dashed border-gray-300 text-gray-600 rounded-md hover:border-gray-400 hover:text-gray-700">
+                        <i class="fas fa-plus mr-2"></i>添加自定义模板
+                    </button>
+                </div>
+            </div>
+
+            <!-- 消息日志 -->
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <h3 class="text-lg font-semibold">消息日志</h3>
+                    <div class="flex items-center gap-4">
+                        <label class="flex items-center text-sm">
+                            <input type="checkbox" id="autoScroll" checked class="mr-2">
+                            自动滚动
+                        </label>
+                        <label class="flex items-center text-sm">
+                            <input type="checkbox" id="filterMessages" class="mr-2">
+                            过滤消息
+                        </label>
+                        <select id="messageFilter" class="px-2 py-1 border border-gray-300 rounded text-sm" disabled>
+                            <option value="all">全部</option>
+                            <option value="sent">已发送</option>
+                            <option value="received">已接收</option>
+                            <option value="system">系统</option>
+                            <option value="error">错误</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div id="messageLog" class="message-log bg-gray-900 text-green-400 rounded-md p-4 h-80 overflow-y-auto">
+                    <div class="text-center text-gray-500 py-8">
+                        <i class="fas fa-comments text-2xl mb-2"></i>
+                        <p>消息日志将显示在这里</p>
+                        <p class="text-sm mt-1">连接WebSocket服务器开始测试</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 高级功能 -->
+            <div class="mt-6 grid md:grid-cols-3 gap-6">
+                <!-- 自动化测试 -->
+                <div class="bg-gray-50 rounded-lg p-4">
+                    <h4 class="font-semibold mb-3 flex items-center">
+                        <i class="fas fa-robot mr-2"></i>自动化测试
+                    </h4>
+                    <div class="space-y-3">
+                        <div class="flex items-center">
+                            <input type="number" id="autoSendInterval" value="5" min="1" max="60" 
+                                   class="w-16 px-2 py-1 border border-gray-300 rounded-md mr-2">
+                            <label class="text-sm flex-1">秒间隔自动发送</label>
+                        </div>
+                        <div class="flex items-center">
+                            <input type="checkbox" id="enableAutoSend" class="mr-2">
+                            <label class="text-sm">启用自动发送</label>
+                        </div>
+                        <button onclick="runStressTest()" class="w-full px-3 py-2 bg-red-500 text-white rounded-md hover:bg-red-600 text-sm">
+                            <i class="fas fa-bolt mr-2"></i>压力测试
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 消息过滤 -->
+                <div class="bg-gray-50 rounded-lg p-4">
+                    <h4 class="font-semibold mb-3 flex items-center">
+                        <i class="fas fa-filter mr-2"></i>消息过滤
+                    </h4>
+                    <div class="space-y-3">
+                        <input type="text" id="filterKeyword" placeholder="过滤关键词" 
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
+                        <div class="flex items-center">
+                            <input type="checkbox" id="regexFilter" class="mr-2">
+                            <label class="text-sm">正则表达式</label>
+                        </div>
+                        <div class="flex items-center">
+                            <input type="checkbox" id="caseSensitive" class="mr-2">
+                            <label class="text-sm">区分大小写</label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 数据导出 -->
+                <div class="bg-gray-50 rounded-lg p-4">
+                    <h4 class="font-semibold mb-3 flex items-center">
+                        <i class="fas fa-file-export mr-2"></i>数据导出
+                    </h4>
+                    <div class="space-y-2">
+                        <button onclick="exportToJSON()" class="w-full px-3 py-1 bg-blue-500 text-white rounded text-sm hover:bg-blue-600">
+                            导出为JSON
+                        </button>
+                        <button onclick="exportToCSV()" class="w-full px-3 py-1 bg-green-500 text-white rounded text-sm hover:bg-green-600">
+                            导出为CSV
+                        </button>
+                        <button onclick="exportToTXT()" class="w-full px-3 py-1 bg-gray-500 text-white rounded text-sm hover:bg-gray-600">
+                            导出为TXT
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 使用说明 -->
+            <div class="mt-8 p-4 bg-blue-50 rounded-lg">
+                <h3 class="text-lg font-semibold mb-3">使用说明</h3>
+                <div class="text-sm text-gray-700 space-y-2">
+                    <p><strong>基本功能:</strong></p>
+                    <ul class="list-disc list-inside ml-4 space-y-1">
+                        <li>支持WebSocket连接测试和消息收发</li>
+                        <li>实时显示连接状态和通信统计</li>
+                        <li>支持文本、JSON、二进制消息类型</li>
+                        <li>提供常用消息模板和自定义模板</li>
+                    </ul>
+                    <p><strong>高级功能:</strong></p>
+                    <ul class="list-disc list-inside ml-4 space-y-1">
+                        <li>自动重连和连接状态监控</li>
+                        <li>消息过滤和日志导出</li>
+                        <li>自动化测试和压力测试</li>
+                        <li>会话保存和恢复功能</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 预设服务器模态框 -->
+    <div id="presetsModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 max-w-lg w-full mx-4">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold">WebSocket服务器预设</h3>
+                <button onclick="closePresets()" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div id="presetsList" class="space-y-2 max-h-64 overflow-y-auto">
+                <!-- 预设列表将在这里生成 -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let websocket = null;
+        let connectionStats = {
+            sent: 0,
+            received: 0,
+            connections: 0,
+            errors: 0,
+            connectTime: null,
+            lastPing: null
+        };
+        let messageHistory = [];
+        let autoSendInterval = null;
+        let uptimeInterval = null;
+        let customTemplates = [];
+
+        // WebSocket服务器预设
+        const serverPresets = [
+            { name: "Echo Server", url: "wss://echo.websocket.org", description: "测试回声服务器" },
+            { name: "WebSocket.org Test", url: "wss://ws.postman-echo.com/raw", description: "Postman测试服务器" },
+            { name: "本地开发服务器", url: "ws://localhost:8080", description: "本地开发环境" },
+            { name: "本地开发服务器(SSL)", url: "wss://localhost:8443", description: "本地开发环境(HTTPS)" }
+        ];
+
+        // 消息模板
+        const messageTemplates = {
+            ping: () => JSON.stringify({
+                type: "ping",
+                timestamp: Date.now()
+            }, null, 2),
+            auth: () => JSON.stringify({
+                type: "auth",
+                token: "your-auth-token-here",
+                user: "test-user"
+            }, null, 2),
+            subscribe: () => JSON.stringify({
+                type: "subscribe",
+                channel: "test-channel",
+                events: ["message", "update"]
+            }, null, 2),
+            custom: () => JSON.stringify({
+                message: "Hello WebSocket!",
+                data: {
+                    test: true,
+                    timestamp: Date.now()
+                }
+            }, null, 2)
+        };
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            updateMessageLength();
+            setupEventListeners();
+            loadCustomTemplates();
+        });
+
+        // 设置事件监听器
+        function setupEventListeners() {
+            document.getElementById('messageInput').addEventListener('input', updateMessageLength);
+            document.getElementById('filterMessages').addEventListener('change', toggleMessageFilter);
+            document.getElementById('enableAutoSend').addEventListener('change', toggleAutoSend);
+            document.getElementById('messageFilter').addEventListener('change', filterMessages);
+            document.getElementById('filterKeyword').addEventListener('input', filterMessages);
+        }
+
+        // 切换连接
+        function toggleConnection() {
+            if (websocket && websocket.readyState === WebSocket.OPEN) {
+                disconnect();
+            } else {
+                connect();
+            }
+        }
+
+        // 连接WebSocket
+        function connect() {
+            const url = document.getElementById('wsUrl').value.trim();
+            const protocol = document.getElementById('wsProtocol').value;
+            
+            if (!url) {
+                addLogMessage('错误: 请输入WebSocket URL', 'error');
+                return;
+            }
+
+            try {
+                updateConnectionStatus('connecting', '连接中...');
+                addLogMessage(`连接到: ${url}`, 'system');
+                
+                websocket = protocol ? new WebSocket(url, protocol) : new WebSocket(url);
+                
+                websocket.onopen = function(event) {
+                    connectionStats.connections++;
+                    connectionStats.connectTime = Date.now();
+                    updateConnectionStatus('connected', '已连接');
+                    updateConnectionButton(true);
+                    addLogMessage('WebSocket连接已建立', 'system');
+                    updateStats();
+                    startUptimeTimer();
+                    
+                    // 启用发送按钮
+                    document.querySelector('button[onclick="sendMessage()"]').disabled = false;
+                };
+
+                websocket.onmessage = function(event) {
+                    connectionStats.received++;
+                    const message = event.data;
+                    addLogMessage(`收到: ${message}`, 'received');
+                    updateStats();
+                    
+                    // 计算延迟
+                    try {
+                        const data = JSON.parse(message);
+                        if (data.type === 'pong' && connectionStats.lastPing) {
+                            const latency = Date.now() - connectionStats.lastPing;
+                            document.getElementById('statLatency').textContent = latency + 'ms';
+                        }
+                    } catch (e) {
+                        // 不是JSON格式，忽略
+                    }
+                };
+
+                websocket.onclose = function(event) {
+                    updateConnectionStatus('disconnected', '已断开');
+                    updateConnectionButton(false);
+                    document.querySelector('button[onclick="sendMessage()"]').disabled = true;
+                    stopUptimeTimer();
+                    
+                    if (event.wasClean) {
+                        addLogMessage(`连接已关闭 (代码: ${event.code})`, 'system');
+                    } else {
+                        addLogMessage(`连接异常关闭 (代码: ${event.code}, 原因: ${event.reason})`, 'error');
+                        connectionStats.errors++;
+                        updateStats();
+                    }
+
+                    // 自动重连
+                    if (document.getElementById('autoReconnect').checked && !event.wasClean) {
+                        const interval = parseInt(document.getElementById('reconnectInterval').value) * 1000;
+                        addLogMessage(`${interval/1000}秒后自动重连...`, 'system');
+                        setTimeout(connect, interval);
+                    }
+                };
+
+                websocket.onerror = function(error) {
+                    connectionStats.errors++;
+                    addLogMessage(`连接错误: ${error.message || '未知错误'}`, 'error');
+                    updateStats();
+                };
+
+            } catch (error) {
+                addLogMessage(`连接失败: ${error.message}`, 'error');
+                updateConnectionStatus('disconnected', '连接失败');
+                connectionStats.errors++;
+                updateStats();
+            }
+        }
+
+        // 断开连接
+        function disconnect() {
+            if (websocket) {
+                websocket.close(1000, '用户主动断开');
+                websocket = null;
+                addLogMessage('用户主动断开连接', 'system');
+            }
+        }
+
+        // 发送消息
+        function sendMessage() {
+            if (!websocket || websocket.readyState !== WebSocket.OPEN) {
+                addLogMessage('错误: WebSocket未连接', 'error');
+                return;
+            }
+
+            const messageInput = document.getElementById('messageInput');
+            const messageType = document.getElementById('messageType').value;
+            let message = messageInput.value.trim();
+
+            if (!message) {
+                addLogMessage('错误: 消息不能为空', 'error');
+                return;
+            }
+
+            try {
+                // 处理消息类型
+                if (messageType === 'json') {
+                    JSON.parse(message); // 验证JSON格式
+                } else if (messageType === 'binary') {
+                    message = new Uint8Array(message.split(',').map(n => parseInt(n.trim())));
+                }
+
+                websocket.send(message);
+                connectionStats.sent++;
+                
+                // 记录ping时间
+                try {
+                    const data = JSON.parse(message);
+                    if (data.type === 'ping') {
+                        connectionStats.lastPing = Date.now();
+                    }
+                } catch (e) {
+                    // 不是JSON格式，忽略
+                }
+                
+                addLogMessage(`发送: ${messageType === 'binary' ? '[二进制数据]' : message}`, 'sent');
+                updateStats();
+                
+                // 清空输入框（可选）
+                // messageInput.value = '';
+                // updateMessageLength();
+
+            } catch (error) {
+                addLogMessage(`发送失败: ${error.message}`, 'error');
+                connectionStats.errors++;
+                updateStats();
+            }
+        }
+
+        // 更新连接状态
+        function updateConnectionStatus(status, text) {
+            const statusElement = document.getElementById('connectionStatus');
+            const indicator = statusElement.querySelector('.connection-indicator');
+            
+            statusElement.className = `flex items-center text-sm font-medium status-${status}`;
+            indicator.className = `connection-indicator indicator-${status}`;
+            statusElement.innerHTML = indicator.outerHTML + text;
+        }
+
+        // 更新连接按钮
+        function updateConnectionButton(connected) {
+            const button = document.getElementById('connectBtn');
+            if (connected) {
+                button.innerHTML = '<i class="fas fa-stop mr-2"></i>断开';
+                button.className = 'px-6 py-3 bg-red-500 text-white rounded-md hover:bg-red-600 font-medium';
+            } else {
+                button.innerHTML = '<i class="fas fa-play mr-2"></i>连接';
+                button.className = 'px-6 py-3 bg-green-500 text-white rounded-md hover:bg-green-600 font-medium';
+            }
+        }
+
+        // 添加日志消息
+        function addLogMessage(message, type) {
+            const messageLog = document.getElementById('messageLog');
+            const timestamp = document.getElementById('showTimestamp').checked ? 
+                new Date().toLocaleTimeString() + ' ' : '';
+            
+            const messageElement = document.createElement('div');
+            messageElement.className = `message-item message-${type}`;
+            messageElement.innerHTML = `<span class="opacity-75">[${timestamp}${type.toUpperCase()}]</span> ${escapeHtml(message)}`;
+            
+            // 检查是否为空状态
+            if (messageLog.children.length === 1 && messageLog.children[0].classList.contains('text-center')) {
+                messageLog.innerHTML = '';
+            }
+            
+            messageLog.appendChild(messageElement);
+            messageHistory.push({ type, message, timestamp: Date.now() });
+            
+            // 自动滚动
+            if (document.getElementById('autoScroll').checked) {
+                messageLog.scrollTop = messageLog.scrollHeight;
+            }
+
+            // 应用过滤器
+            filterMessages();
+        }
+
+        // 更新统计信息
+        function updateStats() {
+            document.getElementById('statSent').textContent = connectionStats.sent;
+            document.getElementById('statReceived').textContent = connectionStats.received;
+            document.getElementById('statConnections').textContent = connectionStats.connections;
+            document.getElementById('statErrors').textContent = connectionStats.errors;
+        }
+
+        // 开始运行时间计时器
+        function startUptimeTimer() {
+            uptimeInterval = setInterval(() => {
+                if (connectionStats.connectTime) {
+                    const uptime = Date.now() - connectionStats.connectTime;
+                    const minutes = Math.floor(uptime / 60000);
+                    const seconds = Math.floor((uptime % 60000) / 1000);
+                    document.getElementById('statUptime').textContent = 
+                        `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                }
+            }, 1000);
+        }
+
+        // 停止运行时间计时器
+        function stopUptimeTimer() {
+            if (uptimeInterval) {
+                clearInterval(uptimeInterval);
+                uptimeInterval = null;
+            }
+        }
+
+        // 重置统计
+        function resetStats() {
+            connectionStats = {
+                sent: 0,
+                received: 0,
+                connections: 0,
+                errors: 0,
+                connectTime: null,
+                lastPing: null
+            };
+            updateStats();
+            document.getElementById('statUptime').textContent = '00:00';
+            document.getElementById('statLatency').textContent = '0ms';
+            addLogMessage('统计信息已重置', 'system');
+        }
+
+        // 清空日志
+        function clearLog() {
+            const messageLog = document.getElementById('messageLog');
+            messageLog.innerHTML = `
+                <div class="text-center text-gray-500 py-8">
+                    <i class="fas fa-comments text-2xl mb-2"></i>
+                    <p>消息日志将显示在这里</p>
+                    <p class="text-sm mt-1">连接WebSocket服务器开始测试</p>
+                </div>
+            `;
+            messageHistory = [];
+            addLogMessage('日志已清空', 'system');
+        }
+
+        // 导出日志
+        function exportLog() {
+            if (messageHistory.length === 0) {
+                addLogMessage('没有日志可导出', 'error');
+                return;
+            }
+
+            const logData = messageHistory.map(item => ({
+                timestamp: new Date(item.timestamp).toISOString(),
+                type: item.type,
+                message: item.message
+            }));
+
+            const blob = new Blob([JSON.stringify(logData, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `websocket-log-${Date.now()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+
+            addLogMessage('日志已导出', 'system');
+        }
+
+        // 使用消息模板
+        function useTemplate(templateName) {
+            const template = messageTemplates[templateName] || customTemplates.find(t => t.name === templateName);
+            if (template) {
+                const messageInput = document.getElementById('messageInput');
+                messageInput.value = typeof template === 'function' ? template() : template.content;
+                document.getElementById('messageType').value = 'json';
+                updateMessageLength();
+                addLogMessage(`已加载模板: ${templateName}`, 'system');
+            }
+        }
+
+        // 格式化消息
+        function formatMessage() {
+            const messageInput = document.getElementById('messageInput');
+            const messageType = document.getElementById('messageType').value;
+            
+            try {
+                if (messageType === 'json') {
+                    const parsed = JSON.parse(messageInput.value);
+                    messageInput.value = JSON.stringify(parsed, null, 2);
+                    updateMessageLength();
+                    addLogMessage('消息格式化完成', 'system');
+                }
+            } catch (error) {
+                addLogMessage(`格式化失败: ${error.message}`, 'error');
+            }
+        }
+
+        // 更新消息长度
+        function updateMessageLength() {
+            const messageInput = document.getElementById('messageInput');
+            document.getElementById('messageLength').textContent = messageInput.value.length;
+        }
+
+        // 加载预设服务器
+        function loadPresets() {
+            const modal = document.getElementById('presetsModal');
+            const presetsList = document.getElementById('presetsList');
+            
+            presetsList.innerHTML = '';
+            serverPresets.forEach(preset => {
+                const presetElement = document.createElement('div');
+                presetElement.className = 'preset-item bg-gray-50 p-3 rounded-md hover:bg-gray-100 cursor-pointer';
+                presetElement.innerHTML = `
+                    <div class="font-medium">${preset.name}</div>
+                    <div class="text-sm text-gray-600">${preset.url}</div>
+                    <div class="text-xs text-gray-500">${preset.description}</div>
+                `;
+                presetElement.onclick = () => {
+                    document.getElementById('wsUrl').value = preset.url;
+                    closePresets();
+                    addLogMessage(`已选择预设: ${preset.name}`, 'system');
+                };
+                presetsList.appendChild(presetElement);
+            });
+            
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        // 关闭预设窗口
+        function closePresets() {
+            const modal = document.getElementById('presetsModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // 切换消息过滤
+        function toggleMessageFilter() {
+            const filterEnabled = document.getElementById('filterMessages').checked;
+            document.getElementById('messageFilter').disabled = !filterEnabled;
+            filterMessages();
+        }
+
+        // 过滤消息
+        function filterMessages() {
+            const messageLog = document.getElementById('messageLog');
+            const messages = messageLog.querySelectorAll('.message-item');
+            const filterEnabled = document.getElementById('filterMessages').checked;
+            const filterType = document.getElementById('messageFilter').value;
+            const keyword = document.getElementById('filterKeyword').value;
+            const useRegex = document.getElementById('regexFilter').checked;
+            const caseSensitive = document.getElementById('caseSensitive').checked;
+            
+            messages.forEach(message => {
+                let show = true;
+                
+                if (filterEnabled && filterType !== 'all') {
+                    show = message.classList.contains(`message-${filterType}`);
+                }
+                
+                if (show && keyword) {
+                    try {
+                        const text = message.textContent;
+                        if (useRegex) {
+                            const regex = new RegExp(keyword, caseSensitive ? '' : 'i');
+                            show = regex.test(text);
+                        } else {
+                            const searchText = caseSensitive ? text : text.toLowerCase();
+                            const searchKeyword = caseSensitive ? keyword : keyword.toLowerCase();
+                            show = searchText.includes(searchKeyword);
+                        }
+                    } catch (error) {
+                        show = true; // 正则表达式错误时显示所有消息
+                    }
+                }
+                
+                message.style.display = show ? 'block' : 'none';
+            });
+        }
+
+        // 切换自动发送
+        function toggleAutoSend() {
+            const enabled = document.getElementById('enableAutoSend').checked;
+            const interval = parseInt(document.getElementById('autoSendInterval').value) * 1000;
+            
+            if (enabled && websocket && websocket.readyState === WebSocket.OPEN) {
+                autoSendInterval = setInterval(() => {
+                    const message = document.getElementById('messageInput').value.trim();
+                    if (message) {
+                        sendMessage();
+                    }
+                }, interval);
+                addLogMessage(`自动发送已启用 (间隔: ${interval/1000}秒)`, 'system');
+            } else {
+                if (autoSendInterval) {
+                    clearInterval(autoSendInterval);
+                    autoSendInterval = null;
+                    addLogMessage('自动发送已停止', 'system');
+                }
+            }
+        }
+
+        // 压力测试
+        function runStressTest() {
+            if (!websocket || websocket.readyState !== WebSocket.OPEN) {
+                addLogMessage('错误: WebSocket未连接', 'error');
+                return;
+            }
+
+            const testMessage = '{"type": "stress_test", "data": "' + 'x'.repeat(100) + '"}';
+            const testCount = 100;
+            let sentCount = 0;
+
+            addLogMessage(`开始压力测试 (${testCount}条消息)...`, 'system');
+            
+            const testInterval = setInterval(() => {
+                if (sentCount >= testCount || websocket.readyState !== WebSocket.OPEN) {
+                    clearInterval(testInterval);
+                    addLogMessage(`压力测试完成 (发送: ${sentCount}条)`, 'system');
+                    return;
+                }
+                
+                try {
+                    websocket.send(testMessage);
+                    sentCount++;
+                    connectionStats.sent++;
+                    
+                    if (sentCount % 10 === 0) {
+                        updateStats();
+                    }
+                } catch (error) {
+                    clearInterval(testInterval);
+                    addLogMessage(`压力测试中断: ${error.message}`, 'error');
+                }
+            }, 10); // 每10ms发送一条
+        }
+
+        // 导出功能
+        function exportToJSON() {
+            if (messageHistory.length === 0) {
+                addLogMessage('没有数据可导出', 'error');
+                return;
+            }
+
+            const data = {
+                session: {
+                    url: document.getElementById('wsUrl').value,
+                    startTime: connectionStats.connectTime,
+                    duration: connectionStats.connectTime ? Date.now() - connectionStats.connectTime : 0
+                },
+                stats: connectionStats,
+                messages: messageHistory
+            };
+
+            downloadFile(JSON.stringify(data, null, 2), 'websocket-session.json', 'application/json');
+            addLogMessage('会话数据已导出为JSON', 'system');
+        }
+
+        function exportToCSV() {
+            if (messageHistory.length === 0) {
+                addLogMessage('没有数据可导出', 'error');
+                return;
+            }
+
+            const headers = ['时间戳', '类型', '消息内容'];
+            const rows = messageHistory.map(item => [
+                new Date(item.timestamp).toISOString(),
+                item.type,
+                `"${item.message.replace(/"/g, '""')}"`
+            ]);
+
+            const csvContent = [headers, ...rows].map(row => row.join(',')).join('\n');
+            downloadFile(csvContent, 'websocket-messages.csv', 'text/csv');
+            addLogMessage('消息数据已导出为CSV', 'system');
+        }
+
+        function exportToTXT() {
+            if (messageHistory.length === 0) {
+                addLogMessage('没有数据可导出', 'error');
+                return;
+            }
+
+            const txtContent = messageHistory.map(item => {
+                const timestamp = new Date(item.timestamp).toLocaleString();
+                return `[${timestamp}] ${item.type.toUpperCase()}: ${item.message}`;
+            }).join('\n');
+
+            downloadFile(txtContent, 'websocket-log.txt', 'text/plain');
+            addLogMessage('日志已导出为TXT', 'system');
+        }
+
+        // 保存会话
+        function saveSession() {
+            const sessionData = {
+                url: document.getElementById('wsUrl').value,
+                protocol: document.getElementById('wsProtocol').value,
+                autoReconnect: document.getElementById('autoReconnect').checked,
+                reconnectInterval: document.getElementById('reconnectInterval').value,
+                message: document.getElementById('messageInput').value,
+                timestamp: Date.now()
+            };
+
+            localStorage.setItem('websocket-session', JSON.stringify(sessionData));
+            addLogMessage('会话已保存', 'system');
+        }
+
+        // 加载自定义模板
+        function loadCustomTemplates() {
+            const saved = localStorage.getItem('websocket-templates');
+            if (saved) {
+                try {
+                    customTemplates = JSON.parse(saved);
+                } catch (error) {
+                    console.error('加载自定义模板失败:', error);
+                }
+            }
+        }
+
+        // 添加自定义模板
+        function addTemplate() {
+            const name = prompt('请输入模板名称:');
+            if (!name) return;
+
+            const content = document.getElementById('messageInput').value.trim();
+            if (!content) {
+                addLogMessage('错误: 消息内容不能为空', 'error');
+                return;
+            }
+
+            customTemplates.push({ name, content });
+            localStorage.setItem('websocket-templates', JSON.stringify(customTemplates));
+            addLogMessage(`自定义模板 "${name}" 已添加`, 'system');
+        }
+
+        // 工具函数
+        function downloadFile(content, filename, contentType) {
+            const blob = new Blob([content], { type: contentType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // 页面卸载时清理
+        window.addEventListener('beforeunload', function() {
+            if (websocket) {
+                websocket.close();
+            }
+            if (autoSendInterval) {
+                clearInterval(autoSendInterval);
+            }
+            if (uptimeInterval) {
+                clearInterval(uptimeInterval);
+            }
+        });
+    </script>
+</body>
+</html>

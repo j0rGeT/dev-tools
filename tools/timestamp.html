@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>时间戳转换工具</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="flex items-center mb-8">
+            <button onclick="window.close()" class="mr-4 text-gray-600 hover:text-gray-800">
+                <i class="fas fa-arrow-left text-xl"></i>
+            </button>
+            <h1 class="text-3xl font-bold text-gray-800">时间戳转换工具</h1>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- 当前时间 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h2 class="text-xl font-semibold mb-4 text-gray-800">当前时间</h2>
+                <div class="space-y-3">
+                    <div class="flex justify-between items-center p-3 bg-gray-50 rounded">
+                        <span class="font-medium">当前时间戳（秒）：</span>
+                        <span id="currentTimestamp" class="text-blue-600 font-mono"></span>
+                    </div>
+                    <div class="flex justify-between items-center p-3 bg-gray-50 rounded">
+                        <span class="font-medium">当前时间戳（毫秒）：</span>
+                        <span id="currentTimestampMs" class="text-blue-600 font-mono"></span>
+                    </div>
+                    <div class="flex justify-between items-center p-3 bg-gray-50 rounded">
+                        <span class="font-medium">当前日期时间：</span>
+                        <span id="currentDateTime" class="text-green-600"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 时间戳转日期 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h2 class="text-xl font-semibold mb-4 text-gray-800">时间戳转日期</h2>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">输入时间戳</label>
+                        <div class="flex space-x-2">
+                            <input type="text" id="timestampInput" placeholder="输入时间戳（秒或毫秒）" 
+                                   class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <button onclick="convertTimestamp()" 
+                                    class="px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600">
+                                转换
+                            </button>
+                        </div>
+                        <div class="flex space-x-2 mt-2">
+                            <button onclick="setCurrentTimestamp()" 
+                                    class="text-sm text-blue-600 hover:text-blue-800">
+                                使用当前时间戳
+                            </button>
+                        </div>
+                    </div>
+                    <div id="timestampResult" class="hidden">
+                        <div class="p-4 bg-green-50 rounded-lg">
+                            <h3 class="font-medium text-green-800 mb-2">转换结果：</h3>
+                            <div class="space-y-1 text-sm">
+                                <div><span class="font-medium">本地时间：</span><span id="localTime"></span></div>
+                                <div><span class="font-medium">UTC时间：</span><span id="utcTime"></span></div>
+                                <div><span class="font-medium">ISO格式：</span><span id="isoTime"></span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 日期转时间戳 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h2 class="text-xl font-semibold mb-4 text-gray-800">日期转时间戳</h2>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">选择日期时间</label>
+                        <input type="datetime-local" id="dateTimeInput" 
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <button onclick="convertDateTime()" 
+                            class="w-full px-4 py-2 bg-green-500 text-white rounded-md hover:bg-green-600">
+                        转换为时间戳
+                    </button>
+                    <div id="dateTimeResult" class="hidden">
+                        <div class="p-4 bg-blue-50 rounded-lg">
+                            <h3 class="font-medium text-blue-800 mb-2">转换结果：</h3>
+                            <div class="space-y-1 text-sm">
+                                <div><span class="font-medium">时间戳（秒）：</span><span id="resultTimestamp" class="font-mono"></span></div>
+                                <div><span class="font-medium">时间戳（毫秒）：</span><span id="resultTimestampMs" class="font-mono"></span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 批量转换 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h2 class="text-xl font-semibold mb-4 text-gray-800">批量转换</h2>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">批量时间戳（每行一个）</label>
+                        <textarea id="batchInput" rows="5" placeholder="1609459200&#10;1609545600&#10;1609632000" 
+                                  class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                    </div>
+                    <button onclick="batchConvert()" 
+                            class="w-full px-4 py-2 bg-purple-500 text-white rounded-md hover:bg-purple-600">
+                        批量转换
+                    </button>
+                    <div id="batchResult" class="hidden">
+                        <div class="p-4 bg-purple-50 rounded-lg max-h-60 overflow-y-auto">
+                            <h3 class="font-medium text-purple-800 mb-2">批量转换结果：</h3>
+                            <div id="batchResultContent" class="text-sm space-y-1"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 更新当前时间
+        function updateCurrentTime() {
+            const now = new Date();
+            const timestamp = Math.floor(now.getTime() / 1000);
+            const timestampMs = now.getTime();
+            
+            document.getElementById('currentTimestamp').textContent = timestamp;
+            document.getElementById('currentTimestampMs').textContent = timestampMs;
+            document.getElementById('currentDateTime').textContent = now.toLocaleString('zh-CN');
+        }
+
+        // 时间戳转换
+        function convertTimestamp() {
+            const input = document.getElementById('timestampInput').value.trim();
+            if (!input) {
+                alert('请输入时间戳');
+                return;
+            }
+
+            let timestamp = parseInt(input);
+            if (isNaN(timestamp)) {
+                alert('请输入有效的时间戳');
+                return;
+            }
+
+            // 判断是秒还是毫秒
+            if (timestamp.toString().length <= 10) {
+                timestamp *= 1000; // 转换为毫秒
+            }
+
+            const date = new Date(timestamp);
+            if (isNaN(date.getTime())) {
+                alert('无效的时间戳');
+                return;
+            }
+
+            document.getElementById('localTime').textContent = date.toLocaleString('zh-CN');
+            document.getElementById('utcTime').textContent = date.toUTCString();
+            document.getElementById('isoTime').textContent = date.toISOString();
+            document.getElementById('timestampResult').classList.remove('hidden');
+        }
+
+        // 设置当前时间戳
+        function setCurrentTimestamp() {
+            const timestamp = Math.floor(Date.now() / 1000);
+            document.getElementById('timestampInput').value = timestamp;
+        }
+
+        // 日期转时间戳
+        function convertDateTime() {
+            const input = document.getElementById('dateTimeInput').value;
+            if (!input) {
+                alert('请选择日期时间');
+                return;
+            }
+
+            const date = new Date(input);
+            const timestamp = Math.floor(date.getTime() / 1000);
+            const timestampMs = date.getTime();
+
+            document.getElementById('resultTimestamp').textContent = timestamp;
+            document.getElementById('resultTimestampMs').textContent = timestampMs;
+            document.getElementById('dateTimeResult').classList.remove('hidden');
+        }
+
+        // 批量转换
+        function batchConvert() {
+            const input = document.getElementById('batchInput').value.trim();
+            if (!input) {
+                alert('请输入时间戳列表');
+                return;
+            }
+
+            const timestamps = input.split('\n').filter(line => line.trim());
+            const results = [];
+
+            timestamps.forEach((timestampStr, index) => {
+                const timestamp = parseInt(timestampStr.trim());
+                if (isNaN(timestamp)) {
+                    results.push(`第${index + 1}行：无效时间戳 "${timestampStr}"`);
+                    return;
+                }
+
+                let ts = timestamp;
+                if (ts.toString().length <= 10) {
+                    ts *= 1000;
+                }
+
+                const date = new Date(ts);
+                if (isNaN(date.getTime())) {
+                    results.push(`第${index + 1}行：无效时间戳 "${timestampStr}"`);
+                    return;
+                }
+
+                results.push(`${timestamp} → ${date.toLocaleString('zh-CN')}`);
+            });
+
+            document.getElementById('batchResultContent').innerHTML = results.map(result => 
+                `<div class="py-1 border-b border-purple-200 last:border-b-0">${result}</div>`
+            ).join('');
+            document.getElementById('batchResult').classList.remove('hidden');
+        }
+
+        // 设置默认日期时间为当前时间
+        function setDefaultDateTime() {
+            const now = new Date();
+            const offset = now.getTimezoneOffset() * 60000;
+            const localTime = new Date(now.getTime() - offset);
+            document.getElementById('dateTimeInput').value = localTime.toISOString().slice(0, 16);
+        }
+
+        // 复制功能
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text).then(() => {
+                // 可以添加复制成功提示
+            });
+        }
+
+        // 初始化
+        updateCurrentTime();
+        setDefaultDateTime();
+        
+        // 每秒更新当前时间
+        setInterval(updateCurrentTime, 1000);
+
+        // 回车键快速转换
+        document.getElementById('timestampInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                convertTimestamp();
+            }
+        });
+    </script>
+</body>
+</html>

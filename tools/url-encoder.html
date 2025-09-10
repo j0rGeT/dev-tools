@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>URL编码解码工具</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .url-part {
+            padding: 2px 6px;
+            margin: 1px;
+            border-radius: 3px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .url-protocol { background-color: #dbeafe; }
+        .url-domain { background-color: #dcfce7; }
+        .url-path { background-color: #fef3c7; }
+        .url-query { background-color: #fce7f3; }
+        .url-fragment { background-color: #e0e7ff; }
+        .url-encoded { background-color: #f3e8ff; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="flex items-center mb-8">
+            <button onclick="window.close()" class="mr-4 text-gray-600 hover:text-gray-800">
+                <i class="fas fa-arrow-left text-xl"></i>
+            </button>
+            <h1 class="text-3xl font-bold text-gray-800">URL编码解码工具</h1>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- URL编码 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold text-gray-800">URL编码</h2>
+                    <div class="flex space-x-2">
+                        <button onclick="clearInput()" class="text-sm px-3 py-1 text-red-600 border border-red-600 rounded hover:bg-red-50">
+                            清空
+                        </button>
+                        <button onclick="loadSampleURL()" class="text-sm px-3 py-1 text-blue-600 border border-blue-600 rounded hover:bg-blue-50">
+                            示例URL
+                        </button>
+                    </div>
+                </div>
+                
+                <textarea id="urlInput" 
+                          placeholder="输入要编码的URL或文本..."
+                          class="w-full h-32 p-4 border border-gray-300 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          oninput="encodeURL()"></textarea>
+                
+                <div class="flex justify-between items-center mt-4">
+                    <div class="text-sm text-gray-600">
+                        字符数: <span id="inputCharCount">0</span>
+                    </div>
+                    <div class="flex space-x-2">
+                        <select id="encodeType" onchange="encodeURL()" class="text-sm border border-gray-300 rounded px-2 py-1">
+                            <option value="component">组件编码 (encodeURIComponent)</option>
+                            <option value="uri">URI编码 (encodeURI)</option>
+                            <option value="form">表单编码 (application/x-www-form-urlencoded)</option>
+                            <option value="rfc3986">RFC 3986</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="mt-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">编码结果</label>
+                    <textarea id="encodedOutput" readonly
+                              class="w-full h-32 p-4 border border-gray-300 rounded-lg text-sm resize-none bg-gray-50 font-mono"></textarea>
+                    <button onclick="copyEncoded()" class="mt-2 text-sm text-green-600 hover:text-green-800">
+                        <i class="fas fa-copy mr-1"></i>复制编码结果
+                    </button>
+                </div>
+            </div>
+
+            <!-- URL解码 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold text-gray-800">URL解码</h2>
+                    <div class="flex space-x-2">
+                        <button onclick="clearDecodeInput()" class="text-sm px-3 py-1 text-red-600 border border-red-600 rounded hover:bg-red-50">
+                            清空
+                        </button>
+                        <button onclick="loadEncodedSample()" class="text-sm px-3 py-1 text-green-600 border border-green-600 rounded hover:bg-green-50">
+                            示例编码
+                        </button>
+                    </div>
+                </div>
+                
+                <textarea id="encodedInput" 
+                          placeholder="输入要解码的URL..."
+                          class="w-full h-32 p-4 border border-gray-300 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-green-500 font-mono"
+                          oninput="decodeURL()"></textarea>
+                
+                <div class="flex justify-between items-center mt-4">
+                    <div class="text-sm text-gray-600">
+                        编码字符数: <span id="encodedCharCount">0</span>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button onclick="autoDetectEncoding()" class="text-sm px-3 py-1 text-purple-600 border border-purple-600 rounded hover:bg-purple-50">
+                            自动检测
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="mt-4">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">解码结果</label>
+                    <textarea id="decodedOutput" readonly
+                              class="w-full h-32 p-4 border border-gray-300 rounded-lg text-sm resize-none bg-gray-50"></textarea>
+                    <button onclick="copyDecoded()" class="mt-2 text-sm text-green-600 hover:text-green-800">
+                        <i class="fas fa-copy mr-1"></i>复制解码结果
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- URL解析 -->
+        <div class="mt-8 bg-white rounded-lg shadow-md p-6">
+            <h2 class="text-xl font-semibold mb-4 text-gray-800">URL解析</h2>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">输入URL进行解析</label>
+                    <input type="text" id="parseUrlInput" placeholder="https://example.com/path?param=value#section"
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                           oninput="parseURL()">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">解析结果高亮</label>
+                    <div id="urlHighlight" class="p-3 border border-gray-300 rounded-md bg-gray-50 min-h-10 font-mono text-sm break-all"></div>
+                </div>
+            </div>
+            
+            <div id="urlParts" class="mt-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- URL组件将在这里显示 -->
+            </div>
+        </div>
+
+        <!-- 批量处理和工具 -->
+        <div class="mt-8 grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- 批量处理 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">批量处理</h3>
+                <textarea id="batchInput" placeholder="每行一个URL进行批量处理..."
+                          class="w-full h-32 p-3 border border-gray-300 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-yellow-500"></textarea>
+                <div class="flex space-x-2 mt-3">
+                    <button onclick="batchProcess('encode')" class="flex-1 px-3 py-2 bg-yellow-500 text-white rounded hover:bg-yellow-600 text-sm">
+                        批量编码
+                    </button>
+                    <button onclick="batchProcess('decode')" class="flex-1 px-3 py-2 bg-orange-500 text-white rounded hover:bg-orange-600 text-sm">
+                        批量解码
+                    </button>
+                </div>
+                <div id="batchResult" class="mt-4 max-h-64 overflow-y-auto p-3 bg-gray-50 rounded-lg text-sm"></div>
+            </div>
+
+            <!-- URL构建器 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">URL构建器</h3>
+                <div class="space-y-3">
+                    <input type="text" id="builderProtocol" placeholder="协议 (https)" value="https"
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
+                    <input type="text" id="builderHost" placeholder="主机 (example.com)"
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
+                    <input type="text" id="builderPort" placeholder="端口 (可选)"
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
+                    <input type="text" id="builderPath" placeholder="路径 (/api/data)"
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
+                    <textarea id="builderQuery" placeholder="查询参数 (每行: key=value)"
+                              class="w-full h-16 px-3 py-2 border border-gray-300 rounded-md text-sm resize-none"></textarea>
+                    <input type="text" id="builderFragment" placeholder="锚点 (section1)"
+                           class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
+                    <button onclick="buildURL()" class="w-full px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600">
+                        构建URL
+                    </button>
+                </div>
+                <div id="builtURL" class="mt-4 p-3 bg-blue-50 rounded-lg text-sm break-all hidden"></div>
+            </div>
+
+            <!-- 验证和分析 -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h3 class="text-lg font-semibold mb-4 text-gray-800">验证和分析</h3>
+                <div class="space-y-3">
+                    <button onclick="validateURL()" class="w-full px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600">
+                        <i class="fas fa-check-circle mr-2"></i>验证URL
+                    </button>
+                    <button onclick="extractDomains()" class="w-full px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600">
+                        <i class="fas fa-globe mr-2"></i>提取域名
+                    </button>
+                    <button onclick="analyzeParams()" class="w-full px-4 py-2 bg-purple-500 text-white rounded hover:bg-purple-600">
+                        <i class="fas fa-search mr-2"></i>分析参数
+                    </button>
+                    <button onclick="compareURLs()" class="w-full px-4 py-2 bg-indigo-500 text-white rounded hover:bg-indigo-600">
+                        <i class="fas fa-exchange-alt mr-2"></i>URL对比
+                    </button>
+                </div>
+                <div id="analysisResult" class="mt-4 p-3 bg-gray-50 rounded-lg text-sm min-h-20"></div>
+            </div>
+        </div>
+
+        <!-- 常用字符编码表 -->
+        <div class="mt-8 bg-white rounded-lg shadow-md p-6">
+            <h3 class="text-lg font-semibold mb-4 text-gray-800">常用字符编码表</h3>
+            <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4 text-sm">
+                <div class="space-y-1">
+                    <div class="font-medium text-gray-700">空格和标点</div>
+                    <div><code>空格 → %20</code></div>
+                    <div><code>! → %21</code></div>
+                    <div><code>" → %22</code></div>
+                    <div><code># → %23</code></div>
+                    <div><code>$ → %24</code></div>
+                    <div><code>% → %25</code></div>
+                </div>
+                <div class="space-y-1">
+                    <div class="font-medium text-gray-700">特殊符号</div>
+                    <div><code>& → %26</code></div>
+                    <div><code>' → %27</code></div>
+                    <div><code>( → %28</code></div>
+                    <div><code>) → %29</code></div>
+                    <div><code>* → %2A</code></div>
+                    <div><code>+ → %2B</code></div>
+                </div>
+                <div class="space-y-1">
+                    <div class="font-medium text-gray-700">分隔符</div>
+                    <div><code>, → %2C</code></div>
+                    <div><code>/ → %2F</code></div>
+                    <div><code>: → %3A</code></div>
+                    <div><code>; → %3B</code></div>
+                    <div><code>= → %3D</code></div>
+                    <div><code>? → %3F</code></div>
+                </div>
+                <div class="space-y-1">
+                    <div class="font-medium text-gray-700">括号</div>
+                    <div><code>[ → %5B</code></div>
+                    <div><code>] → %5D</code></div>
+                    <div><code>{ → %7B</code></div>
+                    <div><code>} → %7D</code></div>
+                    <div><code>\ → %5C</code></div>
+                    <div><code>| → %7C</code></div>
+                </div>
+                <div class="space-y-1">
+                    <div class="font-medium text-gray-700">中文常用</div>
+                    <div><code>你 → %E4%BD%A0</code></div>
+                    <div><code>好 → %E5%A5%BD</code></div>
+                    <div><code>世 → %E4%B8%96</code></div>
+                    <div><code>界 → %E7%95%8C</code></div>
+                </div>
+                <div class="space-y-1">
+                    <div class="font-medium text-gray-700">其他</div>
+                    <div><code>@ → %40</code></div>
+                    <div><code>^ → %5E</code></div>
+                    <div><code>` → %60</code></div>
+                    <div><code>~ → %7E</code></div>
+                    <div><code>€ → %E2%82%AC</code></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // URL编码
+        function encodeURL() {
+            const input = document.getElementById('urlInput').value;
+            const type = document.getElementById('encodeType').value;
+            
+            document.getElementById('inputCharCount').textContent = input.length;
+            
+            if (!input) {
+                document.getElementById('encodedOutput').value = '';
+                return;
+            }
+            
+            try {
+                let result = '';
+                
+                switch (type) {
+                    case 'component':
+                        result = encodeURIComponent(input);
+                        break;
+                    case 'uri':
+                        result = encodeURI(input);
+                        break;
+                    case 'form':
+                        result = input.replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase())
+                                     .replace(/ /g, '+')
+                                     .replace(/%20/g, '+');
+                        result = encodeURIComponent(input).replace(/%20/g, '+');
+                        break;
+                    case 'rfc3986':
+                        result = encodeURIComponent(input).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+                        break;
+                }
+                
+                document.getElementById('encodedOutput').value = result;
+            } catch (error) {
+                document.getElementById('encodedOutput').value = '编码错误: ' + error.message;
+            }
+        }
+
+        // URL解码
+        function decodeURL() {
+            const input = document.getElementById('encodedInput').value;
+            
+            document.getElementById('encodedCharCount').textContent = input.length;
+            
+            if (!input) {
+                document.getElementById('decodedOutput').value = '';
+                return;
+            }
+            
+            try {
+                // 先尝试标准解码
+                let result = decodeURIComponent(input);
+                
+                // 处理 + 号（表单编码）
+                if (input.includes('+') && !input.includes('%2B')) {
+                    result = decodeURIComponent(input.replace(/\+/g, '%20'));
+                }
+                
+                document.getElementById('decodedOutput').value = result;
+            } catch (error) {
+                try {
+                    // 尝试部分解码
+                    let result = input.replace(/%[0-9A-Fa-f]{2}/g, match => {
+                        try {
+                            return String.fromCharCode(parseInt(match.substr(1), 16));
+                        } catch (e) {
+                            return match;
+                        }
+                    });
+                    document.getElementById('decodedOutput').value = result;
+                } catch (e) {
+                    document.getElementById('decodedOutput').value = '解码错误: ' + error.message;
+                }
+            }
+        }
+
+        // 解析URL
+        function parseURL() {
+            const input = document.getElementById('parseUrlInput').value;
+            const highlight = document.getElementById('urlHighlight');
+            const parts = document.getElementById('urlParts');
+            
+            if (!input) {
+                highlight.textContent = '';
+                parts.innerHTML = '';
+                return;
+            }
+            
+            try {
+                const url = new URL(input);
+                
+                // 高亮显示各部分
+                let highlightHTML = '';
+                highlightHTML += `<span class="url-part url-protocol">${url.protocol}</span>`;
+                highlightHTML += `<span class="url-part">//</span>`;
+                highlightHTML += `<span class="url-part url-domain">${url.hostname}</span>`;
+                if (url.port) highlightHTML += `<span class="url-part">:${url.port}</span>`;
+                if (url.pathname !== '/') highlightHTML += `<span class="url-part url-path">${url.pathname}</span>`;
+                if (url.search) highlightHTML += `<span class="url-part url-query">${url.search}</span>`;
+                if (url.hash) highlightHTML += `<span class="url-part url-fragment">${url.hash}</span>`;
+                
+                highlight.innerHTML = highlightHTML;
+                
+                // 详细信息
+                const urlInfo = {
+                    '完整URL': url.href,
+                    '协议': url.protocol,
+                    '主机名': url.hostname,
+                    '端口': url.port || '默认',
+                    '路径': url.pathname,
+                    '查询字符串': url.search || '无',
+                    '锚点': url.hash || '无',
+                    '源': url.origin
+                };
+                
+                let partsHTML = '';
+                Object.entries(urlInfo).forEach(([key, value]) => {
+                    partsHTML += `
+                        <div class="p-3 bg-gray-50 rounded-lg">
+                            <div class="font-medium text-gray-700">${key}</div>
+                            <div class="text-sm text-gray-600 break-all">${value}</div>
+                        </div>
+                    `;
+                });
+                
+                // 查询参数详情
+                if (url.searchParams.size > 0) {
+                    partsHTML += '<div class="col-span-full"><div class="font-medium text-gray-700 mb-2">查询参数详情</div>';
+                    partsHTML += '<div class="grid grid-cols-1 md:grid-cols-2 gap-2">';
+                    url.searchParams.forEach((value, key) => {
+                        partsHTML += `<div class="p-2 bg-blue-50 rounded text-sm"><strong>${key}:</strong> ${value}</div>`;
+                    });
+                    partsHTML += '</div></div>';
+                }
+                
+                parts.innerHTML = partsHTML;
+                
+            } catch (error) {
+                highlight.textContent = '无效的URL';
+                parts.innerHTML = `<div class="col-span-full text-red-600">解析错误: ${error.message}</div>`;
+            }
+        }
+
+        // 构建URL
+        function buildURL() {
+            const protocol = document.getElementById('builderProtocol').value || 'https';
+            const host = document.getElementById('builderHost').value;
+            const port = document.getElementById('builderPort').value;
+            const path = document.getElementById('builderPath').value || '';
+            const query = document.getElementById('builderQuery').value;
+            const fragment = document.getElementById('builderFragment').value;
+            
+            if (!host) {
+                alert('请输入主机名');
+                return;
+            }
+            
+            let url = `${protocol}://${host}`;
+            if (port) url += `:${port}`;
+            if (path && !path.startsWith('/')) url += '/';
+            url += path;
+            
+            // 处理查询参数
+            if (query) {
+                const params = new URLSearchParams();
+                query.split('\n').forEach(line => {
+                    const [key, ...valueParts] = line.split('=');
+                    if (key && valueParts.length > 0) {
+                        params.append(key.trim(), valueParts.join('=').trim());
+                    }
+                });
+                if (params.toString()) {
+                    url += '?' + params.toString();
+                }
+            }
+            
+            if (fragment) {
+                url += '#' + fragment;
+            }
+            
+            const result = document.getElementById('builtURL');
+            result.innerHTML = `<div class="font-medium mb-2">构建的URL:</div><div class="break-all font-mono">${url}</div>
+                              <button onclick="copyToClipboard('${url}')" class="mt-2 text-sm text-blue-600 hover:text-blue-800">复制URL</button>`;
+            result.classList.remove('hidden');
+        }
+
+        // 批量处理
+        function batchProcess(type) {
+            const input = document.getElementById('batchInput').value.trim();
+            if (!input) {
+                alert('请输入要批量处理的URL');
+                return;
+            }
+            
+            const lines = input.split('\n').filter(line => line.trim());
+            const results = [];
+            
+            lines.forEach((line, index) => {
+                try {
+                    const trimmed = line.trim();
+                    if (type === 'encode') {
+                        const encoded = encodeURIComponent(trimmed);
+                        results.push(`${index + 1}. ${trimmed} → ${encoded}`);
+                    } else {
+                        const decoded = decodeURIComponent(trimmed);
+                        results.push(`${index + 1}. ${trimmed} → ${decoded}`);
+                    }
+                } catch (error) {
+                    results.push(`${index + 1}. ${line.trim()} → 处理失败: ${error.message}`);
+                }
+            });
+            
+            document.getElementById('batchResult').innerHTML = results.map(r => 
+                `<div class="py-1 border-b border-gray-200 last:border-b-0 break-all">${r}</div>`
+            ).join('');
+        }
+
+        // 验证URL
+        function validateURL() {
+            const input = document.getElementById('urlInput').value || document.getElementById('parseUrlInput').value;
+            if (!input) {
+                document.getElementById('analysisResult').innerHTML = '<div class="text-gray-500">请输入URL进行验证</div>';
+                return;
+            }
+            
+            try {
+                const url = new URL(input);
+                const isHTTPS = url.protocol === 'https:';
+                const hasPort = url.port !== '';
+                const hasQuery = url.search !== '';
+                const hasFragment = url.hash !== '';
+                
+                document.getElementById('analysisResult').innerHTML = `
+                    <div class="text-green-600 font-medium">✓ URL格式有效</div>
+                    <div class="mt-2 space-y-1 text-sm">
+                        <div>协议: ${url.protocol} ${isHTTPS ? '(安全)' : '(非安全)'}</div>
+                        <div>域名: ${url.hostname}</div>
+                        <div>端口: ${url.port || '默认'}</div>
+                        <div>查询参数: ${hasQuery ? url.searchParams.size + '个' : '无'}</div>
+                        <div>锚点: ${hasFragment ? '有' : '无'}</div>
+                    </div>
+                `;
+            } catch (error) {
+                document.getElementById('analysisResult').innerHTML = `
+                    <div class="text-red-600 font-medium">✗ URL格式无效</div>
+                    <div class="mt-1 text-sm text-red-500">${error.message}</div>
+                `;
+            }
+        }
+
+        // 提取域名
+        function extractDomains() {
+            const input = document.getElementById('batchInput').value.trim();
+            if (!input) {
+                document.getElementById('analysisResult').innerHTML = '<div class="text-gray-500">请在批量处理区域输入URL列表</div>';
+                return;
+            }
+            
+            const lines = input.split('\n').filter(line => line.trim());
+            const domains = new Set();
+            
+            lines.forEach(line => {
+                try {
+                    const url = new URL(line.trim());
+                    domains.add(url.hostname);
+                } catch (error) {
+                    // 忽略无效URL
+                }
+            });
+            
+            if (domains.size > 0) {
+                document.getElementById('analysisResult').innerHTML = `
+                    <div class="font-medium mb-2">提取到 ${domains.size} 个不同域名:</div>
+                    ${Array.from(domains).map(domain => `<div class="text-sm py-1">${domain}</div>`).join('')}
+                `;
+            } else {
+                document.getElementById('analysisResult').innerHTML = '<div class="text-yellow-600">未找到有效的域名</div>';
+            }
+        }
+
+        // 自动检测编码
+        function autoDetectEncoding() {
+            const input = document.getElementById('encodedInput').value;
+            if (!input) return;
+            
+            const tests = [
+                { test: /%[0-9A-Fa-f]{2}/.test(input), type: 'URL编码 (百分号编码)' },
+                { test: /\+/.test(input) && /%/.test(input), type: '表单编码 (application/x-www-form-urlencoded)' },
+                { test: /\+/.test(input) && !/%/.test(input), type: '简单表单编码 (空格用+替换)' },
+                { test: /[^\x00-\x7F]/.test(input), type: '包含非ASCII字符' }
+            ];
+            
+            const detected = tests.filter(t => t.test).map(t => t.type);
+            
+            if (detected.length > 0) {
+                alert('检测到可能的编码类型:\n' + detected.join('\n'));
+            } else {
+                alert('未检测到特殊编码，可能是普通文本');
+            }
+        }
+
+        // 工具函数
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text).then(() => {
+                alert('已复制到剪贴板');
+            });
+        }
+
+        function clearInput() {
+            document.getElementById('urlInput').value = '';
+            document.getElementById('encodedOutput').value = '';
+            document.getElementById('inputCharCount').textContent = '0';
+        }
+
+        function clearDecodeInput() {
+            document.getElementById('encodedInput').value = '';
+            document.getElementById('decodedOutput').value = '';
+            document.getElementById('encodedCharCount').textContent = '0';
+        }
+
+        function copyEncoded() {
+            const text = document.getElementById('encodedOutput').value;
+            if (text) copyToClipboard(text);
+        }
+
+        function copyDecoded() {
+            const text = document.getElementById('decodedOutput').value;
+            if (text) copyToClipboard(text);
+        }
+
+        function loadSampleURL() {
+            const sample = 'https://example.com/search?q=你好世界&lang=zh-CN&type=web#results';
+            document.getElementById('urlInput').value = sample;
+            encodeURL();
+        }
+
+        function loadEncodedSample() {
+            const sample = 'https%3A//example.com/search%3Fq%3D%E4%BD%A0%E5%A5%BD%E4%B8%96%E7%95%8C%26lang%3Dzh-CN%26type%3Dweb%23results';
+            document.getElementById('encodedInput').value = sample;
+            decodeURL();
+        }
+
+        // 占位符功能
+        function analyzeParams() {
+            document.getElementById('analysisResult').innerHTML = '<div class="text-blue-600">参数分析功能</div>';
+        }
+
+        function compareURLs() {
+            document.getElementById('analysisResult').innerHTML = '<div class="text-blue-600">URL对比功能</div>';
+        }
+
+        // 初始化
+        document.getElementById('inputCharCount').textContent = '0';
+        document.getElementById('encodedCharCount').textContent = '0';
+    </script>
+</body>
+</html>
