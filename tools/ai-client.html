@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>大模型客户端工具</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.2/marked.min.js"></script>
+    <style>
+        .chat-container {
+            max-height: 500px;
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: #cbd5e1 #f1f5f9;
+        }
+        .chat-container::-webkit-scrollbar {
+            width: 6px;
+        }
+        .chat-container::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 3px;
+        }
+        .chat-container::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        .message-user {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .message-assistant {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+        }
+        .message-system {
+            background: #fef3c7;
+            border: 1px solid #f59e0b;
+        }
+        .typing-indicator {
+            display: inline-block;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .provider-logo {
+            width: 24px;
+            height: 24px;
+            object-fit: contain;
+        }
+        .model-card {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .model-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+        }
+        .model-card.selected {
+            border: 2px solid #3b82f6;
+            background: #eff6ff;
+        }
+        .preset-prompt {
+            transition: all 0.3s ease;
+        }
+        .preset-prompt:hover {
+            background: #f3f4f6;
+            transform: translateY(-1px);
+        }
+        pre code {
+            border-radius: 6px;
+            padding: 16px;
+            background: #f8f9fa !important;
+            border: 1px solid #e9ecef;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        .token-counter {
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="max-w-7xl mx-auto">
+            <!-- 标题 -->
+            <div class="text-center mb-8">
+                <h1 class="text-3xl font-bold text-gray-800 mb-2">
+                    <i class="fas fa-robot text-purple-500 mr-3"></i>
+                    大模型客户端工具
+                </h1>
+                <p class="text-gray-600">与各种大语言模型进行交互和测试</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- 左侧配置面板 -->
+                <div class="lg:col-span-1">
+                    <!-- 模型提供商选择 -->
+                    <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+                        <h2 class="text-xl font-semibold mb-4">
+                            <i class="fas fa-cogs text-gray-600 mr-2"></i>
+                            模型配置
+                        </h2>
+
+                        <!-- 快速选择模型 -->
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-3">快速选择模型</label>
+                            <div class="grid grid-cols-1 gap-2">
+                                <div class="model-card border border-gray-200 rounded-lg p-3" data-provider="openai" data-model="gpt-3.5-turbo">
+                                    <div class="flex items-center">
+                                        <i class="fab fa-openai text-green-500 text-lg mr-2"></i>
+                                        <div>
+                                            <div class="font-medium text-sm">GPT-3.5 Turbo</div>
+                                            <div class="text-xs text-gray-500">OpenAI</div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="model-card border border-gray-200 rounded-lg p-3" data-provider="openai" data-model="gpt-4">
+                                    <div class="flex items-center">
+                                        <i class="fab fa-openai text-green-500 text-lg mr-2"></i>
+                                        <div>
+                                            <div class="font-medium text-sm">GPT-4</div>
+                                            <div class="text-xs text-gray-500">OpenAI</div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="model-card border border-gray-200 rounded-lg p-3" data-provider="anthropic" data-model="claude-3-sonnet">
+                                    <div class="flex items-center">
+                                        <i class="fas fa-mountain text-orange-500 text-lg mr-2"></i>
+                                        <div>
+                                            <div class="font-medium text-sm">Claude 3 Sonnet</div>
+                                            <div class="text-xs text-gray-500">Anthropic</div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="model-card border border-gray-200 rounded-lg p-3" data-provider="custom" data-model="custom">
+                                    <div class="flex items-center">
+                                        <i class="fas fa-server text-blue-500 text-lg mr-2"></i>
+                                        <div>
+                                            <div class="font-medium text-sm">自定义API</div>
+                                            <div class="text-xs text-gray-500">Custom</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- API配置 -->
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">API URL</label>
+                                <input type="text" id="apiUrl" placeholder="https://api.openai.com/v1/chat/completions"
+                                       class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">API Key</label>
+                                <input type="password" id="apiKey" placeholder="输入您的API密钥"
+                                       class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">模型名称</label>
+                                <input type="text" id="modelName" placeholder="gpt-3.5-turbo"
+                                       class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 text-sm">
+                            </div>
+                        </div>
+
+                        <!-- 高级参数 -->
+                        <div class="mt-6 pt-4 border-t border-gray-200">
+                            <h3 class="text-lg font-medium mb-3">高级参数</h3>
+                            <div class="space-y-3">
+                                <div class="flex items-center justify-between">
+                                    <label class="text-sm font-medium text-gray-700">Temperature</label>
+                                    <div class="flex items-center space-x-2">
+                                        <input type="range" id="temperature" min="0" max="2" step="0.1" value="0.7"
+                                               class="w-20">
+                                        <span id="tempValue" class="text-sm text-gray-600 w-8">0.7</span>
+                                    </div>
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <label class="text-sm font-medium text-gray-700">Max Tokens</label>
+                                    <input type="number" id="maxTokens" value="1000" min="1" max="4096"
+                                           class="w-20 px-2 py-1 border border-gray-300 rounded text-sm focus:outline-none focus:ring-1 focus:ring-purple-500">
+                                </div>
+                                <div class="flex items-center justify-between">
+                                    <label class="text-sm font-medium text-gray-700">Top P</label>
+                                    <div class="flex items-center space-x-2">
+                                        <input type="range" id="topP" min="0" max="1" step="0.05" value="1"
+                                               class="w-20">
+                                        <span id="topPValue" class="text-sm text-gray-600 w-8">1.0</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 预设提示词 -->
+                    <div class="bg-white rounded-lg shadow-md p-6">
+                        <h3 class="text-lg font-semibold mb-4">
+                            <i class="fas fa-magic text-gray-600 mr-2"></i>
+                            预设提示词
+                        </h3>
+                        <div class="space-y-2">
+                            <div class="preset-prompt border border-gray-200 rounded-lg p-3" data-prompt="你是一个专业的代码助手，请帮我分析和优化代码。">
+                                <div class="font-medium text-sm">代码助手</div>
+                                <div class="text-xs text-gray-500 mt-1">专业的代码分析和优化</div>
+                            </div>
+                            <div class="preset-prompt border border-gray-200 rounded-lg p-3" data-prompt="请用简洁明了的语言回答问题，并提供具体的例子。">
+                                <div class="font-medium text-sm">简洁回答</div>
+                                <div class="text-xs text-gray-500 mt-1">简洁明了的回答风格</div>
+                            </div>
+                            <div class="preset-prompt border border-gray-200 rounded-lg p-3" data-prompt="你是一个创意写作助手，请发挥想象力帮我创作内容。">
+                                <div class="font-medium text-sm">创意写作</div>
+                                <div class="text-xs text-gray-500 mt-1">创意内容创作助手</div>
+                            </div>
+                            <div class="preset-prompt border border-gray-200 rounded-lg p-3" data-prompt="请以专业的技术文档风格回答问题，包含详细的步骤和说明。">
+                                <div class="font-medium text-sm">技术文档</div>
+                                <div class="text-xs text-gray-500 mt-1">专业技术文档风格</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧对话面板 -->
+                <div class="lg:col-span-2">
+                    <div class="bg-white rounded-lg shadow-md h-full flex flex-col">
+                        <!-- 对话标题栏 -->
+                        <div class="flex items-center justify-between p-4 border-b border-gray-200">
+                            <h2 class="text-xl font-semibold">
+                                <i class="fas fa-comments text-purple-500 mr-2"></i>
+                                对话
+                            </h2>
+                            <div class="flex items-center space-x-3">
+                                <div class="token-counter text-sm text-gray-600">
+                                    Tokens: <span id="tokenCount">0</span>
+                                </div>
+                                <button id="clearChat" class="text-gray-500 hover:text-red-500 transition-colors">
+                                    <i class="fas fa-trash text-lg"></i>
+                                </button>
+                                <button id="exportChat" class="text-gray-500 hover:text-blue-500 transition-colors">
+                                    <i class="fas fa-download text-lg"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 对话内容 -->
+                        <div id="chatContainer" class="chat-container flex-1 p-4 space-y-4">
+                            <div class="message-system rounded-lg p-4 text-amber-800">
+                                <i class="fas fa-info-circle mr-2"></i>
+                                欢迎使用大模型客户端工具！请配置API信息并开始对话。
+                            </div>
+                        </div>
+
+                        <!-- 输入区域 -->
+                        <div class="p-4 border-t border-gray-200">
+                            <div class="flex flex-col space-y-3">
+                                <!-- 系统消息输入 -->
+                                <div class="flex items-center space-x-2">
+                                    <label class="text-sm font-medium text-gray-700 w-20">系统消息:</label>
+                                    <input type="text" id="systemMessage" placeholder="设置系统角色和行为..."
+                                           class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 text-sm">
+                                </div>
+                                
+                                <!-- 用户消息输入 -->
+                                <div class="flex space-x-3">
+                                    <textarea id="userMessage" rows="3" placeholder="输入您的消息..."
+                                              class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 resize-none"></textarea>
+                                    <div class="flex flex-col space-y-2">
+                                        <button id="sendMessage" class="bg-purple-500 hover:bg-purple-600 text-white px-6 py-2 rounded-md transition duration-300 whitespace-nowrap">
+                                            <i class="fas fa-paper-plane mr-1"></i>发送
+                                        </button>
+                                        <button id="stopGeneration" class="bg-red-500 hover:bg-red-600 text-white px-6 py-2 rounded-md transition duration-300 whitespace-nowrap hidden">
+                                            <i class="fas fa-stop mr-1"></i>停止
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 加载模态框 -->
+    <div id="loadingModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+        <div class="bg-white rounded-lg p-6 text-center max-w-sm mx-4">
+            <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-500 mx-auto mb-4"></div>
+            <p class="text-gray-700">AI正在思考中...</p>
+            <p class="text-sm text-gray-500 mt-2">请稍候</p>
+        </div>
+    </div>
+
+    <script>
+        let conversationHistory = [];
+        let isGenerating = false;
+        let abortController = null;
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeEventListeners();
+            setupModelCards();
+            setupPresetPrompts();
+            updateTokenCount();
+        });
+
+        function initializeEventListeners() {
+            document.getElementById('sendMessage').addEventListener('click', sendMessage);
+            document.getElementById('stopGeneration').addEventListener('click', stopGeneration);
+            document.getElementById('clearChat').addEventListener('click', clearChat);
+            document.getElementById('exportChat').addEventListener('click', exportChat);
+            document.getElementById('userMessage').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendMessage();
+                }
+            });
+
+            // 参数滑块更新
+            document.getElementById('temperature').addEventListener('input', function() {
+                document.getElementById('tempValue').textContent = this.value;
+            });
+            
+            document.getElementById('topP').addEventListener('input', function() {
+                document.getElementById('topPValue').textContent = this.value;
+            });
+
+            // 实时更新token计数
+            document.getElementById('userMessage').addEventListener('input', updateTokenCount);
+            document.getElementById('systemMessage').addEventListener('input', updateTokenCount);
+        }
+
+        function setupModelCards() {
+            const modelCards = document.querySelectorAll('.model-card');
+            modelCards.forEach(card => {
+                card.addEventListener('click', function() {
+                    // 移除其他选中状态
+                    modelCards.forEach(c => c.classList.remove('selected'));
+                    // 添加选中状态
+                    this.classList.add('selected');
+                    
+                    const provider = this.dataset.provider;
+                    const model = this.dataset.model;
+                    
+                    // 更新配置字段
+                    updateConfigForProvider(provider, model);
+                });
+            });
+        }
+
+        function updateConfigForProvider(provider, model) {
+            const apiUrlInput = document.getElementById('apiUrl');
+            const modelNameInput = document.getElementById('modelName');
+
+            switch (provider) {
+                case 'openai':
+                    apiUrlInput.value = 'https://api.openai.com/v1/chat/completions';
+                    modelNameInput.value = model;
+                    break;
+                case 'anthropic':
+                    apiUrlInput.value = 'https://api.anthropic.com/v1/messages';
+                    modelNameInput.value = model;
+                    break;
+                case 'custom':
+                    apiUrlInput.value = '';
+                    modelNameInput.value = '';
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        function setupPresetPrompts() {
+            const presetPrompts = document.querySelectorAll('.preset-prompt');
+            presetPrompts.forEach(prompt => {
+                prompt.addEventListener('click', function() {
+                    const promptText = this.dataset.prompt;
+                    document.getElementById('systemMessage').value = promptText;
+                    updateTokenCount();
+                });
+            });
+        }
+
+        async function sendMessage() {
+            if (isGenerating) return;
+
+            const userMessageEl = document.getElementById('userMessage');
+            const systemMessageEl = document.getElementById('systemMessage');
+            const userMessage = userMessageEl.value.trim();
+            
+            if (!userMessage) {
+                alert('请输入消息内容');
+                return;
+            }
+
+            // 验证API配置
+            const apiUrl = document.getElementById('apiUrl').value.trim();
+            const apiKey = document.getElementById('apiKey').value.trim();
+            const modelName = document.getElementById('modelName').value.trim();
+
+            if (!apiUrl || !apiKey || !modelName) {
+                alert('请完善API配置信息');
+                return;
+            }
+
+            // 添加用户消息到对话
+            addMessageToChat('user', userMessage);
+            
+            // 清空输入框
+            userMessageEl.value = '';
+            updateTokenCount();
+
+            // 准备消息历史
+            const messages = [];
+            
+            // 添加系统消息
+            const systemMessage = systemMessageEl.value.trim();
+            if (systemMessage) {
+                messages.push({ role: 'system', content: systemMessage });
+            }
+
+            // 添加对话历史
+            conversationHistory.forEach(msg => {
+                messages.push({ role: msg.role, content: msg.content });
+            });
+
+            // 添加当前用户消息
+            messages.push({ role: 'user', content: userMessage });
+
+            // 更新对话历史
+            conversationHistory.push({ role: 'user', content: userMessage });
+
+            // 开始生成
+            isGenerating = true;
+            document.getElementById('sendMessage').classList.add('hidden');
+            document.getElementById('stopGeneration').classList.remove('hidden');
+            
+            // 添加打字指示器
+            const assistantMessageId = addMessageToChat('assistant', '');
+            showTypingIndicator(assistantMessageId);
+
+            try {
+                await generateResponse(messages, assistantMessageId);
+            } catch (error) {
+                updateMessageContent(assistantMessageId, `错误: ${error.message}`, true);
+            } finally {
+                isGenerating = false;
+                document.getElementById('sendMessage').classList.remove('hidden');
+                document.getElementById('stopGeneration').classList.add('hidden');
+                hideTypingIndicator(assistantMessageId);
+            }
+        }
+
+        async function generateResponse(messages, messageId) {
+            const apiUrl = document.getElementById('apiUrl').value.trim();
+            const apiKey = document.getElementById('apiKey').value.trim();
+            const modelName = document.getElementById('modelName').value.trim();
+            const temperature = parseFloat(document.getElementById('temperature').value);
+            const maxTokens = parseInt(document.getElementById('maxTokens').value);
+            const topP = parseFloat(document.getElementById('topP').value);
+
+            abortController = new AbortController();
+
+            const requestBody = {
+                model: modelName,
+                messages: messages,
+                temperature: temperature,
+                max_tokens: maxTokens,
+                top_p: topP,
+                stream: true
+            };
+
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${apiKey}`
+                },
+                body: JSON.stringify(requestBody),
+                signal: abortController.signal
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let assistantResponse = '';
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+
+                const chunk = decoder.decode(value);
+                const lines = chunk.split('\n');
+
+                for (const line of lines) {
+                    if (line.startsWith('data: ')) {
+                        const data = line.slice(6);
+                        if (data === '[DONE]') {
+                            break;
+                        }
+
+                        try {
+                            const parsed = JSON.parse(data);
+                            const delta = parsed.choices[0]?.delta?.content;
+                            if (delta) {
+                                assistantResponse += delta;
+                                updateMessageContent(messageId, assistantResponse);
+                            }
+                        } catch (e) {
+                            // 忽略解析错误
+                        }
+                    }
+                }
+            }
+
+            // 添加到对话历史
+            conversationHistory.push({ role: 'assistant', content: assistantResponse });
+            updateTokenCount();
+        }
+
+        function stopGeneration() {
+            if (abortController) {
+                abortController.abort();
+            }
+            isGenerating = false;
+            document.getElementById('sendMessage').classList.remove('hidden');
+            document.getElementById('stopGeneration').classList.add('hidden');
+        }
+
+        function addMessageToChat(role, content) {
+            const chatContainer = document.getElementById('chatContainer');
+            const messageId = 'msg-' + Date.now();
+            
+            const messageEl = document.createElement('div');
+            messageEl.id = messageId;
+            messageEl.className = `message-${role} rounded-lg p-4`;
+            
+            const roleIcon = role === 'user' ? 'fas fa-user' : 'fas fa-robot';
+            const roleName = role === 'user' ? '您' : 'AI助手';
+            
+            messageEl.innerHTML = `
+                <div class="flex items-start space-x-3">
+                    <div class="flex-shrink-0">
+                        <i class="${roleIcon} text-lg"></i>
+                    </div>
+                    <div class="flex-1">
+                        <div class="font-medium text-sm mb-1">${roleName}</div>
+                        <div class="message-content text-sm"></div>
+                        <div class="text-xs opacity-70 mt-2">${new Date().toLocaleTimeString()}</div>
+                    </div>
+                </div>
+            `;
+            
+            chatContainer.appendChild(messageEl);
+            updateMessageContent(messageId, content);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+            
+            return messageId;
+        }
+
+        function updateMessageContent(messageId, content, isError = false) {
+            const messageEl = document.getElementById(messageId);
+            if (!messageEl) return;
+            
+            const contentEl = messageEl.querySelector('.message-content');
+            if (isError) {
+                contentEl.className = 'message-content text-sm text-red-600';
+                contentEl.textContent = content;
+            } else {
+                contentEl.innerHTML = marked.parse(content);
+                // 高亮代码块
+                contentEl.querySelectorAll('pre code').forEach(block => {
+                    hljs.highlightElement(block);
+                });
+            }
+            
+            // 滚动到底部
+            const chatContainer = document.getElementById('chatContainer');
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        function showTypingIndicator(messageId) {
+            const messageEl = document.getElementById(messageId);
+            const contentEl = messageEl.querySelector('.message-content');
+            contentEl.innerHTML = '<span class="typing-indicator"><i class="fas fa-ellipsis-h"></i></span>';
+        }
+
+        function hideTypingIndicator(messageId) {
+            // 打字指示器会在updateMessageContent中被替换
+        }
+
+        function clearChat() {
+            if (confirm('确定要清除所有对话记录吗？')) {
+                conversationHistory = [];
+                const chatContainer = document.getElementById('chatContainer');
+                chatContainer.innerHTML = `
+                    <div class="message-system rounded-lg p-4 text-amber-800">
+                        <i class="fas fa-info-circle mr-2"></i>
+                        对话已清除，您可以开始新的对话。
+                    </div>
+                `;
+                updateTokenCount();
+            }
+        }
+
+        function exportChat() {
+            if (conversationHistory.length === 0) {
+                alert('暂无对话记录可导出');
+                return;
+            }
+
+            const exportData = {
+                timestamp: new Date().toISOString(),
+                model: document.getElementById('modelName').value,
+                systemMessage: document.getElementById('systemMessage').value,
+                conversation: conversationHistory
+            };
+
+            const blob = new Blob([JSON.stringify(exportData, null, 2)], { 
+                type: 'application/json' 
+            });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `chat-export-${new Date().toISOString().slice(0, 19)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function updateTokenCount() {
+            // 简单的token估算（实际应用中应使用tiktoken等库）
+            const systemMessage = document.getElementById('systemMessage').value;
+            const userMessage = document.getElementById('userMessage').value;
+            
+            let totalTokens = 0;
+            
+            // 估算系统消息tokens
+            if (systemMessage) {
+                totalTokens += Math.ceil(systemMessage.length / 4);
+            }
+            
+            // 估算当前用户消息tokens
+            if (userMessage) {
+                totalTokens += Math.ceil(userMessage.length / 4);
+            }
+            
+            // 估算对话历史tokens
+            conversationHistory.forEach(msg => {
+                totalTokens += Math.ceil(msg.content.length / 4);
+            });
+            
+            document.getElementById('tokenCount').textContent = totalTokens;
+        }
+    </script>
+</body>
+</html>

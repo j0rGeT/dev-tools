@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kubernetes客户端工具</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/languages/yaml.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/js-yaml/4.1.0/js-yaml.min.js"></script>
+    <style>
+        .terminal {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            font-family: 'Courier New', monospace;
+            border-radius: 6px;
+            overflow-y: auto;
+            max-height: 400px;
+        }
+        .terminal-line {
+            padding: 2px 12px;
+            border-bottom: 1px solid #333;
+        }
+        .terminal-prompt {
+            color: #569cd6;
+        }
+        .terminal-output {
+            color: #d4d4d4;
+            white-space: pre-wrap;
+        }
+        .terminal-error {
+            color: #f14c4c;
+        }
+        .terminal-success {
+            color: #4ec9b0;
+        }
+        .resource-table {
+            font-size: 0.875rem;
+        }
+        .resource-table th,
+        .resource-table td {
+            padding: 8px 12px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        .status-running { color: #10b981; }
+        .status-pending { color: #f59e0b; }
+        .status-failed { color: #ef4444; }
+        .status-succeeded { color: #10b981; }
+        .nav-tab {
+            transition: all 0.3s ease;
+        }
+        .nav-tab.active {
+            background: #3b82f6;
+            color: white;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="max-w-7xl mx-auto">
+            <!-- 标题 -->
+            <div class="text-center mb-8">
+                <h1 class="text-3xl font-bold text-gray-800 mb-2">
+                    <i class="fas fa-dharmachakra text-blue-500 mr-3"></i>
+                    Kubernetes客户端工具
+                </h1>
+                <p class="text-gray-600">远程连接和管理Kubernetes集群</p>
+            </div>
+
+            <!-- 连接配置 -->
+            <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+                <h2 class="text-xl font-semibold mb-4">
+                    <i class="fas fa-plug text-gray-600 mr-2"></i>
+                    集群连接配置
+                </h2>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div>
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">连接方式</label>
+                            <select id="connectionType" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <option value="kubeconfig">Kubeconfig文件</option>
+                                <option value="manual">手动配置</option>
+                            </select>
+                        </div>
+
+                        <div id="kubeconfigSection">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Kubeconfig内容</label>
+                            <textarea id="kubeconfigContent" placeholder="粘贴您的kubeconfig文件内容..." 
+                                      class="w-full h-40 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-sm"></textarea>
+                        </div>
+
+                        <div id="manualSection" class="hidden">
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">API Server URL</label>
+                                    <input type="text" id="apiServer" placeholder="https://your-cluster-api.com" 
+                                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">Token</label>
+                                    <textarea id="token" placeholder="Bearer token..." 
+                                              class="w-full h-20 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-sm"></textarea>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">命名空间</label>
+                                    <input type="text" id="namespace" value="default" 
+                                           class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="bg-blue-50 rounded-lg p-4 mb-4">
+                            <h3 class="text-lg font-medium text-blue-800 mb-2">连接状态</h3>
+                            <div id="connectionStatus" class="flex items-center">
+                                <i class="fas fa-circle text-red-500 mr-2"></i>
+                                <span class="text-red-600">未连接</span>
+                            </div>
+                            <div id="clusterInfo" class="mt-3 text-sm text-blue-700 hidden">
+                                <div>集群版本: <span id="clusterVersion">-</span></div>
+                                <div>节点数量: <span id="nodeCount">-</span></div>
+                            </div>
+                        </div>
+                        
+                        <div class="space-y-3">
+                            <button id="connectBtn" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-medium py-2 px-4 rounded-md transition duration-300">
+                                <i class="fas fa-link mr-2"></i>
+                                连接集群
+                            </button>
+                            <button id="disconnectBtn" class="w-full bg-gray-500 hover:bg-gray-600 text-white font-medium py-2 px-4 rounded-md transition duration-300 hidden">
+                                <i class="fas fa-unlink mr-2"></i>
+                                断开连接
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 主功能区域 -->
+            <div id="mainContent" class="hidden">
+                <!-- 导航标签 -->
+                <div class="bg-white rounded-lg shadow-md mb-6">
+                    <div class="flex border-b border-gray-200">
+                        <button class="nav-tab active px-6 py-3 font-medium" data-tab="resources">资源管理</button>
+                        <button class="nav-tab px-6 py-3 font-medium" data-tab="kubectl">Kubectl命令</button>
+                        <button class="nav-tab px-6 py-3 font-medium" data-tab="yaml">YAML编辑器</button>
+                        <button class="nav-tab px-6 py-3 font-medium" data-tab="logs">日志查看</button>
+                    </div>
+                </div>
+
+                <!-- 资源管理标签页 -->
+                <div id="resourcesTab" class="tab-content">
+                    <div class="bg-white rounded-lg shadow-md p-6">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-lg font-semibold">集群资源</h3>
+                            <div class="flex space-x-2">
+                                <select id="resourceType" class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    <option value="pods">Pods</option>
+                                    <option value="services">Services</option>
+                                    <option value="deployments">Deployments</option>
+                                    <option value="configmaps">ConfigMaps</option>
+                                    <option value="secrets">Secrets</option>
+                                    <option value="nodes">Nodes</option>
+                                </select>
+                                <select id="namespaceSelect" class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    <option value="default">default</option>
+                                </select>
+                                <button id="refreshResources" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-md transition duration-300">
+                                    <i class="fas fa-sync-alt mr-1"></i>刷新
+                                </button>
+                            </div>
+                        </div>
+                        <div id="resourcesTable" class="overflow-x-auto">
+                            <!-- 资源表格将在这里动态生成 -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Kubectl命令标签页 -->
+                <div id="kubectlTab" class="tab-content hidden">
+                    <div class="bg-white rounded-lg shadow-md p-6">
+                        <h3 class="text-lg font-semibold mb-4">Kubectl命令执行</h3>
+                        <div class="mb-4">
+                            <div class="flex space-x-2 mb-2">
+                                <input type="text" id="kubectlCommand" placeholder="输入kubectl命令，例如: get pods" 
+                                       class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono">
+                                <button id="executeCommand" class="bg-blue-500 hover:bg-blue-600 text-white px-6 py-2 rounded-md transition duration-300">
+                                    <i class="fas fa-play mr-1"></i>执行
+                                </button>
+                                <button id="clearTerminal" class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-md transition duration-300">
+                                    <i class="fas fa-trash mr-1"></i>清除
+                                </button>
+                            </div>
+                            <div class="flex flex-wrap gap-2 mb-2">
+                                <button class="preset-cmd bg-gray-200 hover:bg-gray-300 px-3 py-1 rounded text-sm" data-cmd="get pods">get pods</button>
+                                <button class="preset-cmd bg-gray-200 hover:bg-gray-300 px-3 py-1 rounded text-sm" data-cmd="get services">get services</button>
+                                <button class="preset-cmd bg-gray-200 hover:bg-gray-300 px-3 py-1 rounded text-sm" data-cmd="get deployments">get deployments</button>
+                                <button class="preset-cmd bg-gray-200 hover:bg-gray-300 px-3 py-1 rounded text-sm" data-cmd="get nodes">get nodes</button>
+                                <button class="preset-cmd bg-gray-200 hover:bg-gray-300 px-3 py-1 rounded text-sm" data-cmd="version">version</button>
+                            </div>
+                        </div>
+                        <div id="terminal" class="terminal h-96 p-0">
+                            <div class="terminal-line">
+                                <span class="terminal-prompt">kubectl$</span>
+                                <span class="terminal-output"> 输入命令开始使用...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- YAML编辑器标签页 -->
+                <div id="yamlTab" class="tab-content hidden">
+                    <div class="bg-white rounded-lg shadow-md p-6">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-lg font-semibold">YAML资源编辑器</h3>
+                            <div class="flex space-x-2">
+                                <button id="validateYaml" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-md transition duration-300">
+                                    <i class="fas fa-check mr-1"></i>验证
+                                </button>
+                                <button id="applyYaml" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-md transition duration-300">
+                                    <i class="fas fa-cloud-upload-alt mr-1"></i>应用
+                                </button>
+                            </div>
+                        </div>
+                        <textarea id="yamlEditor" placeholder="输入Kubernetes YAML配置..." 
+                                  class="w-full h-96 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-sm"></textarea>
+                        <div id="yamlValidation" class="mt-3 text-sm hidden"></div>
+                    </div>
+                </div>
+
+                <!-- 日志查看标签页 -->
+                <div id="logsTab" class="tab-content hidden">
+                    <div class="bg-white rounded-lg shadow-md p-6">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-lg font-semibold">Pod日志查看</h3>
+                            <div class="flex space-x-2">
+                                <select id="logNamespace" class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    <option value="default">default</option>
+                                </select>
+                                <select id="logPod" class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    <option value="">选择Pod</option>
+                                </select>
+                                <button id="refreshLogs" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-md transition duration-300">
+                                    <i class="fas fa-sync-alt mr-1"></i>获取日志
+                                </button>
+                            </div>
+                        </div>
+                        <div id="logsContent" class="terminal h-96 p-3">
+                            <div class="terminal-output">选择Pod查看日志...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let isConnected = false;
+        let currentConfig = null;
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeEventListeners();
+            setupTabNavigation();
+        });
+
+        function initializeEventListeners() {
+            document.getElementById('connectionType').addEventListener('change', handleConnectionTypeChange);
+            document.getElementById('connectBtn').addEventListener('click', connectToCluster);
+            document.getElementById('disconnectBtn').addEventListener('click', disconnectFromCluster);
+            document.getElementById('executeCommand').addEventListener('click', executeKubectlCommand);
+            document.getElementById('clearTerminal').addEventListener('click', clearTerminal);
+            document.getElementById('kubectlCommand').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') executeKubectlCommand();
+            });
+            document.getElementById('refreshResources').addEventListener('click', refreshResources);
+            document.getElementById('validateYaml').addEventListener('click', validateYaml);
+            document.getElementById('applyYaml').addEventListener('click', applyYaml);
+            document.getElementById('refreshLogs').addEventListener('click', refreshLogs);
+
+            // 预设命令点击事件
+            document.querySelectorAll('.preset-cmd').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.getElementById('kubectlCommand').value = this.dataset.cmd;
+                });
+            });
+        }
+
+        function handleConnectionTypeChange() {
+            const type = document.getElementById('connectionType').value;
+            const kubeconfigSection = document.getElementById('kubeconfigSection');
+            const manualSection = document.getElementById('manualSection');
+
+            if (type === 'kubeconfig') {
+                kubeconfigSection.classList.remove('hidden');
+                manualSection.classList.add('hidden');
+            } else {
+                kubeconfigSection.classList.add('hidden');
+                manualSection.classList.remove('hidden');
+            }
+        }
+
+        function setupTabNavigation() {
+            document.querySelectorAll('.nav-tab').forEach(tab => {
+                tab.addEventListener('click', function() {
+                    const targetTab = this.dataset.tab;
+                    
+                    // 更新活动标签
+                    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+                    this.classList.add('active');
+                    
+                    // 显示对应内容
+                    document.querySelectorAll('.tab-content').forEach(content => {
+                        content.classList.add('hidden');
+                    });
+                    document.getElementById(targetTab + 'Tab').classList.remove('hidden');
+                });
+            });
+        }
+
+        async function connectToCluster() {
+            const connectionType = document.getElementById('connectionType').value;
+            const statusElement = document.getElementById('connectionStatus');
+            const connectBtn = document.getElementById('connectBtn');
+            
+            connectBtn.disabled = true;
+            connectBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>连接中...';
+
+            try {
+                if (connectionType === 'kubeconfig') {
+                    const kubeconfigContent = document.getElementById('kubeconfigContent').value;
+                    if (!kubeconfigContent.trim()) {
+                        throw new Error('请输入kubeconfig内容');
+                    }
+                    currentConfig = { type: 'kubeconfig', content: kubeconfigContent };
+                } else {
+                    const apiServer = document.getElementById('apiServer').value;
+                    const token = document.getElementById('token').value;
+                    const namespace = document.getElementById('namespace').value;
+                    
+                    if (!apiServer || !token) {
+                        throw new Error('请填写API Server和Token');
+                    }
+                    currentConfig = { type: 'manual', apiServer, token, namespace };
+                }
+
+                // 模拟连接过程（实际应用中需要验证连接）
+                await simulateConnection();
+                
+                isConnected = true;
+                statusElement.innerHTML = '<i class="fas fa-circle text-green-500 mr-2"></i><span class="text-green-600">已连接</span>';
+                document.getElementById('clusterInfo').classList.remove('hidden');
+                document.getElementById('clusterVersion').textContent = 'v1.28.2';
+                document.getElementById('nodeCount').textContent = '3';
+                
+                document.getElementById('connectBtn').classList.add('hidden');
+                document.getElementById('disconnectBtn').classList.remove('hidden');
+                document.getElementById('mainContent').classList.remove('hidden');
+                
+                // 初始化资源数据
+                await loadNamespaces();
+                await refreshResources();
+
+            } catch (error) {
+                statusElement.innerHTML = '<i class="fas fa-circle text-red-500 mr-2"></i><span class="text-red-600">连接失败: ' + error.message + '</span>';
+            } finally {
+                connectBtn.disabled = false;
+                connectBtn.innerHTML = '<i class="fas fa-link mr-2"></i>连接集群';
+            }
+        }
+
+        function simulateConnection() {
+            return new Promise(resolve => setTimeout(resolve, 2000));
+        }
+
+        function disconnectFromCluster() {
+            isConnected = false;
+            currentConfig = null;
+            
+            document.getElementById('connectionStatus').innerHTML = '<i class="fas fa-circle text-red-500 mr-2"></i><span class="text-red-600">未连接</span>';
+            document.getElementById('clusterInfo').classList.add('hidden');
+            document.getElementById('connectBtn').classList.remove('hidden');
+            document.getElementById('disconnectBtn').classList.add('hidden');
+            document.getElementById('mainContent').classList.add('hidden');
+        }
+
+        async function executeKubectlCommand() {
+            if (!isConnected) {
+                addTerminalLine('错误: 请先连接到集群', 'terminal-error');
+                return;
+            }
+
+            const command = document.getElementById('kubectlCommand').value.trim();
+            if (!command) return;
+
+            addTerminalLine(`kubectl ${command}`, 'terminal-prompt');
+            
+            // 模拟kubectl命令执行
+            const result = await simulateKubectlCommand(command);
+            addTerminalLine(result.output, result.success ? 'terminal-success' : 'terminal-error');
+            
+            document.getElementById('kubectlCommand').value = '';
+        }
+
+        function addTerminalLine(text, className = 'terminal-output') {
+            const terminal = document.getElementById('terminal');
+            const line = document.createElement('div');
+            line.className = `terminal-line ${className}`;
+            
+            if (className === 'terminal-prompt') {
+                line.innerHTML = `<span class="terminal-prompt">kubectl$</span> <span class="terminal-output">${text}</span>`;
+            } else {
+                line.textContent = text;
+            }
+            
+            terminal.appendChild(line);
+            terminal.scrollTop = terminal.scrollHeight;
+        }
+
+        function clearTerminal() {
+            const terminal = document.getElementById('terminal');
+            terminal.innerHTML = '<div class="terminal-line"><span class="terminal-prompt">kubectl$</span><span class="terminal-output"> 终端已清除</span></div>';
+        }
+
+        async function simulateKubectlCommand(command) {
+            // 模拟命令执行延迟
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            
+            const cmd = command.toLowerCase();
+            
+            if (cmd.includes('get pods')) {
+                return {
+                    success: true,
+                    output: `NAME                    READY   STATUS    RESTARTS   AGE
+nginx-deployment-1      1/1     Running   0          2d
+web-server-2           1/1     Running   1          1d
+api-service-3          1/1     Running   0          3h`
+                };
+            } else if (cmd.includes('get services')) {
+                return {
+                    success: true,
+                    output: `NAME         TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)   AGE
+kubernetes   ClusterIP   10.96.0.1      <none>        443/TCP   5d
+nginx-svc    ClusterIP   10.96.1.100    <none>        80/TCP    2d`
+                };
+            } else if (cmd.includes('version')) {
+                return {
+                    success: true,
+                    output: `Client Version: version.Info{Major:"1", Minor:"28", GitVersion:"v1.28.2"}
+Kustomize Version: v5.0.4-0.20230601165947-6ce0bf390ce3
+Server Version: version.Info{Major:"1", Minor:"28", GitVersion:"v1.28.2"}`
+                };
+            } else {
+                return {
+                    success: false,
+                    output: `error: unknown command "${command}"`
+                };
+            }
+        }
+
+        async function loadNamespaces() {
+            // 模拟加载命名空间
+            const namespaces = ['default', 'kube-system', 'kube-public', 'monitoring'];
+            const selects = [document.getElementById('namespaceSelect'), document.getElementById('logNamespace')];
+            
+            selects.forEach(select => {
+                select.innerHTML = '';
+                namespaces.forEach(ns => {
+                    const option = document.createElement('option');
+                    option.value = ns;
+                    option.textContent = ns;
+                    select.appendChild(option);
+                });
+            });
+        }
+
+        async function refreshResources() {
+            if (!isConnected) return;
+            
+            const resourceType = document.getElementById('resourceType').value;
+            const namespace = document.getElementById('namespaceSelect').value;
+            const tableContainer = document.getElementById('resourcesTable');
+            
+            tableContainer.innerHTML = '<div class="text-center py-4"><i class="fas fa-spinner fa-spin mr-2"></i>加载中...</div>';
+            
+            // 模拟API调用
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            
+            const mockData = getMockResourceData(resourceType);
+            renderResourceTable(mockData, resourceType);
+        }
+
+        function getMockResourceData(resourceType) {
+            const data = {
+                pods: [
+                    { name: 'nginx-deployment-1', ready: '1/1', status: 'Running', restarts: '0', age: '2d' },
+                    { name: 'web-server-2', ready: '1/1', status: 'Running', restarts: '1', age: '1d' },
+                    { name: 'api-service-3', ready: '0/1', status: 'Pending', restarts: '0', age: '5m' }
+                ],
+                services: [
+                    { name: 'kubernetes', type: 'ClusterIP', clusterIp: '10.96.0.1', externalIp: '<none>', ports: '443/TCP', age: '5d' },
+                    { name: 'nginx-svc', type: 'ClusterIP', clusterIp: '10.96.1.100', externalIp: '<none>', ports: '80/TCP', age: '2d' }
+                ],
+                deployments: [
+                    { name: 'nginx-deployment', ready: '1/1', upToDate: '1', available: '1', age: '2d' },
+                    { name: 'web-server', ready: '1/1', upToDate: '1', available: '1', age: '1d' }
+                ]
+            };
+            return data[resourceType] || [];
+        }
+
+        function renderResourceTable(data, resourceType) {
+            const tableContainer = document.getElementById('resourcesTable');
+            
+            if (data.length === 0) {
+                tableContainer.innerHTML = '<div class="text-center py-8 text-gray-500">暂无数据</div>';
+                return;
+            }
+            
+            const headers = getResourceHeaders(resourceType);
+            let html = '<table class="resource-table w-full"><thead class="bg-gray-50"><tr>';
+            
+            headers.forEach(header => {
+                html += `<th class="text-left font-medium text-gray-700">${header}</th>`;
+            });
+            html += '</tr></thead><tbody>';
+            
+            data.forEach(item => {
+                html += '<tr class="hover:bg-gray-50">';
+                Object.values(item).forEach((value, index) => {
+                    let cellClass = '';
+                    if (headers[index] === 'STATUS' || headers[index] === '状态') {
+                        cellClass = getStatusClass(value);
+                    }
+                    html += `<td class="${cellClass}">${value}</td>`;
+                });
+                html += '</tr>';
+            });
+            
+            html += '</tbody></table>';
+            tableContainer.innerHTML = html;
+        }
+
+        function getResourceHeaders(resourceType) {
+            const headers = {
+                pods: ['NAME', 'READY', 'STATUS', 'RESTARTS', 'AGE'],
+                services: ['NAME', 'TYPE', 'CLUSTER-IP', 'EXTERNAL-IP', 'PORT(S)', 'AGE'],
+                deployments: ['NAME', 'READY', 'UP-TO-DATE', 'AVAILABLE', 'AGE']
+            };
+            return headers[resourceType] || ['NAME', 'STATUS', 'AGE'];
+        }
+
+        function getStatusClass(status) {
+            const statusLower = status.toLowerCase();
+            if (statusLower.includes('running') || statusLower.includes('ready')) {
+                return 'status-running';
+            } else if (statusLower.includes('pending')) {
+                return 'status-pending';
+            } else if (statusLower.includes('failed') || statusLower.includes('error')) {
+                return 'status-failed';
+            }
+            return '';
+        }
+
+        function validateYaml() {
+            const yamlContent = document.getElementById('yamlEditor').value;
+            const validationDiv = document.getElementById('yamlValidation');
+            
+            if (!yamlContent.trim()) {
+                validationDiv.className = 'mt-3 text-sm text-red-600';
+                validationDiv.textContent = '请输入YAML内容';
+                validationDiv.classList.remove('hidden');
+                return;
+            }
+            
+            try {
+                jsyaml.loadAll(yamlContent);
+                validationDiv.className = 'mt-3 text-sm text-green-600';
+                validationDiv.textContent = '✓ YAML格式正确';
+                validationDiv.classList.remove('hidden');
+            } catch (error) {
+                validationDiv.className = 'mt-3 text-sm text-red-600';
+                validationDiv.textContent = `✗ YAML格式错误: ${error.message}`;
+                validationDiv.classList.remove('hidden');
+            }
+        }
+
+        async function applyYaml() {
+            if (!isConnected) {
+                alert('请先连接到集群');
+                return;
+            }
+            
+            const yamlContent = document.getElementById('yamlEditor').value;
+            if (!yamlContent.trim()) {
+                alert('请输入YAML内容');
+                return;
+            }
+            
+            try {
+                jsyaml.loadAll(yamlContent);
+                // 模拟应用YAML
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                alert('YAML配置应用成功');
+            } catch (error) {
+                alert('YAML格式错误: ' + error.message);
+            }
+        }
+
+        async function refreshLogs() {
+            if (!isConnected) return;
+            
+            const namespace = document.getElementById('logNamespace').value;
+            const pod = document.getElementById('logPod').value;
+            const logsContent = document.getElementById('logsContent');
+            
+            if (!pod) {
+                logsContent.innerHTML = '<div class="terminal-output">请选择Pod</div>';
+                return;
+            }
+            
+            logsContent.innerHTML = '<div class="terminal-output">获取日志中...</div>';
+            
+            // 模拟获取日志
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            
+            const mockLogs = `2024-01-01 10:00:01 INFO  Starting application...
+2024-01-01 10:00:02 INFO  Server listening on port 8080
+2024-01-01 10:00:03 DEBUG Database connection established
+2024-01-01 10:00:05 INFO  Processing request GET /api/health
+2024-01-01 10:00:06 INFO  Health check passed
+2024-01-01 10:00:10 WARN  High memory usage detected: 85%
+2024-01-01 10:00:15 INFO  Garbage collection completed`;
+            
+            logsContent.innerHTML = `<div class="terminal-output">${mockLogs}</div>`;
+        }
+
+        // 资源类型改变时更新Pod列表（用于日志查看）
+        document.getElementById('logNamespace').addEventListener('change', updatePodList);
+        
+        async function updatePodList() {
+            const podSelect = document.getElementById('logPod');
+            const mockPods = ['nginx-deployment-1', 'web-server-2', 'api-service-3'];
+            
+            podSelect.innerHTML = '<option value="">选择Pod</option>';
+            mockPods.forEach(pod => {
+                const option = document.createElement('option');
+                option.value = pod;
+                option.textContent = pod;
+                podSelect.appendChild(option);
+            });
+        }
+    </script>
+</body>
+</html>

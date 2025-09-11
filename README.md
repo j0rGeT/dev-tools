@@ -4,9 +4,10 @@
 
 ## 🌟 功能特性
 
-- **30+ 实用工具**: 涵盖编码、转换、加密、测试等多个领域
+- **35+ 实用工具**: 涵盖编码、转换、加密、测试、API调试等多个领域
 - **现代化界面**: 使用 Tailwind CSS 构建的响应式设计
 - **离线可用**: 大部分工具支持离线使用
+- **专业级功能**: 支持SSL证书生成、K8s管理、大模型交互等高级功能
 - **开源免费**: 完全开源，可自由使用和修改
 
 ## 🛠️ 工具列表
@@ -23,6 +24,7 @@
 - **AES 加密** - AES 加密解密工具
 - **DES 加密** - DES 加密解密工具
 - **RSA 加密** - RSA 非对称加密工具
+- **SSL证书生成** - 自签名SSL证书生成器，支持SAN扩展
 - **随机密码生成** - 安全随机密码生成器
 
 ### 数据处理工具
@@ -31,7 +33,8 @@
 - **代码对比** - 文本差异对比工具
 - **时间戳转换** - Unix 时间戳与日期时间转换
 
-### 网络工具
+### 网络/API工具
+- **HTTP请求工具** - 专业的API测试和调试工具，支持CORS代理
 - **WebSocket 测试** - WebSocket 连接测试工具
 - **Crontab 计算** - Cron 表达式生成与解析
 - **二维码生成** - 多功能二维码生成器
@@ -45,6 +48,10 @@
 - **正则表达式** - 正则测试与匹配
 - **进制转换** - 数字进制转换工具
 - **XMind 脑图** - 在线思维导图制作工具
+
+### 运维/云原生工具
+- **Kubernetes客户端** - 远程连接和管理K8s集群的Web界面
+- **大模型客户端** - 与各种大语言模型进行交互的专业工具
 
 ## 🚀 快速开始
 
@@ -63,6 +70,35 @@
 ```
 
 ## 📖 使用指南
+
+### HTTP请求工具
+- **CORS解决方案**: 勾选"启用CORS代理"绕过浏览器跨域限制
+- **环境变量**: 使用 `{{变量名}}` 在请求中引用变量，支持动态配置
+- **请求集合**: 保存常用API请求，支持一键加载
+- **多种认证**: 支持Bearer Token、Basic Auth、API Key等认证方式
+- **响应分析**: 自动格式化JSON/XML响应，支持语法高亮
+- **cURL导出**: 一键生成等效的cURL命令
+
+### SSL证书生成器
+- **证书配置**: 支持CN、组织、国家等完整证书信息配置
+- **SAN扩展**: 支持主题备用名称，可配置多域名和IP地址
+- **密钥长度**: 支持1024、2048、4096位RSA密钥
+- **有效期设置**: 自定义证书有效期（1-3650天）
+- **一键下载**: 分别下载私钥(.key)和证书(.crt)文件
+
+### Kubernetes客户端
+- **连接方式**: 支持kubeconfig文件和手动配置两种方式
+- **资源管理**: 查看Pods、Services、Deployments等K8s资源
+- **命令执行**: 模拟kubectl命令执行环境
+- **YAML编辑**: 内置YAML编辑器，支持资源配置编辑
+- **日志查看**: 实时查看Pod日志输出
+
+### 大模型客户端
+- **多模型支持**: 兼容OpenAI、Anthropic Claude等主流API
+- **参数调节**: Temperature、Max Tokens、Top P等高级参数控制
+- **预设角色**: 内置代码助手、创意写作等角色模板
+- **对话管理**: 完整对话历史，支持导出为JSON格式
+- **流式响应**: 实时显示AI回复，支持中断生成
 
 ### XMind 脑图工具
 - **添加节点**: 点击"添加节点"按钮或双击画布
@@ -95,23 +131,30 @@
 - **前端框架**: 纯原生 JavaScript
 - **样式框架**: Tailwind CSS
 - **图标库**: Font Awesome
-- **代码高亮**: Prism.js
+- **代码高亮**: Highlight.js / Prism.js
 - **二维码生成**: QRCodeStyling
+- **加密库**: Node-Forge (SSL证书生成)
+- **Markdown渲染**: Marked.js (AI客户端)
+- **YAML解析**: js-yaml (K8s客户端)
 
 ## 📁 项目结构
 
 ```
 toolsutils/
-├── index.html          # 主页面
-├── README.md           # 项目说明
-├── tools/              # 工具目录
-│   ├── mindmap.html    # XMind 脑图工具
-│   ├── qrcode.html     # 二维码生成器
+├── index.html              # 主页面
+├── README.md               # 项目说明
+├── tools/                  # 工具目录
+│   ├── http-client.html    # HTTP请求工具
+│   ├── ssl-certificate.html # SSL证书生成器
+│   ├── k8s-client.html     # Kubernetes客户端
+│   ├── ai-client.html      # 大模型客户端
+│   ├── mindmap.html        # XMind 脑图工具
+│   ├── qrcode.html         # 二维码生成器
 │   ├── json-formatter.html # JSON 格式化
-│   ├── base64.html     # Base64 编码
-│   ├── timestamp.html  # 时间戳转换
-│   └── ...            # 其他工具
-└── assets/            # 静态资源（可选）
+│   ├── base64.html         # Base64 编码
+│   ├── timestamp.html      # 时间戳转换
+│   └── ...                # 其他工具
+└── assets/                # 静态资源（可选）
 ```
 
 ## 🌐 浏览器支持
@@ -140,7 +183,10 @@ toolsutils/
 - [Tailwind CSS](https://tailwindcss.com/) - 优秀的 CSS 框架
 - [Font Awesome](https://fontawesome.com/) - 图标库
 - [QRCodeStyling](https://www.npmjs.com/package/qr-code-styling) - 二维码生成库
-- [Prism.js](https://prismjs.com/) - 代码高亮库
+- [Highlight.js](https://highlightjs.org/) - 代码语法高亮库
+- [Node-Forge](https://github.com/digitalbazaar/forge) - 加密算法库
+- [Marked.js](https://marked.js.org/) - Markdown解析器
+- [js-yaml](https://github.com/nodeca/js-yaml) - YAML解析库
 
 ## 📞 联系我们
 

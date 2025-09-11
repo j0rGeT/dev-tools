@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HTTP请求工具</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/languages/json.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/languages/xml.min.js"></script>
+    <style>
+        .method-get { background: #10b981; }
+        .method-post { background: #f59e0b; }
+        .method-put { background: #3b82f6; }
+        .method-delete { background: #ef4444; }
+        .method-patch { background: #8b5cf6; }
+        .method-head { background: #6b7280; }
+        .method-options { background: #14b8a6; }
+        
+        .status-success { color: #10b981; }
+        .status-error { color: #ef4444; }
+        .status-warning { color: #f59e0b; }
+        
+        .response-container {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .tab-button {
+            transition: all 0.3s ease;
+        }
+        
+        .tab-button.active {
+            background: #3b82f6;
+            color: white;
+        }
+        
+        .code-editor {
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        
+        .header-row {
+            border-bottom: 1px solid #e5e7eb;
+        }
+        
+        .header-row:last-child {
+            border-bottom: none;
+        }
+        
+        pre code {
+            border-radius: 6px;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+        
+        .collection-item {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .collection-item:hover {
+            background: #f3f4f6;
+            transform: translateX(4px);
+        }
+        
+        .loading-spinner {
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <div class="max-w-7xl mx-auto">
+            <!-- 标题 -->
+            <div class="text-center mb-8">
+                <h1 class="text-3xl font-bold text-gray-800 mb-2">
+                    <i class="fas fa-globe text-green-500 mr-3"></i>
+                    HTTP请求工具
+                </h1>
+                <p class="text-gray-600">专业的HTTP/API测试工具，支持各种请求方法和数据格式</p>
+            </div>
+
+            <div class="grid grid-cols-1 xl:grid-cols-4 gap-6">
+                <!-- 左侧请求集合 -->
+                <div class="xl:col-span-1">
+                    <div class="bg-white rounded-lg shadow-md p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <h2 class="text-lg font-semibold">
+                                <i class="fas fa-folder text-gray-600 mr-2"></i>
+                                请求集合
+                            </h2>
+                            <button id="saveRequest" class="text-blue-500 hover:text-blue-600 transition-colors">
+                                <i class="fas fa-plus text-lg"></i>
+                            </button>
+                        </div>
+                        
+                        <div id="requestCollection" class="space-y-2">
+                            <!-- 预设一些常用API -->
+                            <div class="collection-item p-3 rounded border border-gray-200" data-method="GET" data-url="https://api.github.com/users/octocat">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <div class="flex items-center space-x-2">
+                                            <span class="method-get text-white text-xs px-2 py-1 rounded">GET</span>
+                                            <span class="font-medium text-sm">GitHub用户</span>
+                                        </div>
+                                        <div class="text-xs text-gray-500 mt-1">获取GitHub用户信息</div>
+                                    </div>
+                                    <button class="delete-request text-red-400 hover:text-red-600">
+                                        <i class="fas fa-trash text-sm"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div class="collection-item p-3 rounded border border-gray-200" data-method="GET" data-url="https://jsonplaceholder.typicode.com/posts/1">
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <div class="flex items-center space-x-2">
+                                            <span class="method-get text-white text-xs px-2 py-1 rounded">GET</span>
+                                            <span class="font-medium text-sm">示例Post</span>
+                                        </div>
+                                        <div class="text-xs text-gray-500 mt-1">JSONPlaceholder测试</div>
+                                    </div>
+                                    <button class="delete-request text-red-400 hover:text-red-600">
+                                        <i class="fas fa-trash text-sm"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div class="collection-item p-3 rounded border border-gray-200" data-method="POST" data-url="https://httpbin.org/post" data-body='{"name":"test","value":123}'>
+                                <div class="flex items-center justify-between">
+                                    <div>
+                                        <div class="flex items-center space-x-2">
+                                            <span class="method-post text-white text-xs px-2 py-1 rounded">POST</span>
+                                            <span class="font-medium text-sm">测试POST</span>
+                                        </div>
+                                        <div class="text-xs text-gray-500 mt-1">HTTPBin POST测试</div>
+                                    </div>
+                                    <button class="delete-request text-red-400 hover:text-red-600">
+                                        <i class="fas fa-trash text-sm"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- CORS代理设置 -->
+                    <div class="bg-white rounded-lg shadow-md p-4 mt-6">
+                        <h3 class="text-base font-semibold mb-3">
+                            <i class="fas fa-shield-alt text-gray-600 mr-2"></i>
+                            CORS代理
+                        </h3>
+                        <div class="space-y-2">
+                            <div>
+                                <label class="flex items-center">
+                                    <input type="checkbox" id="enableProxy" class="mr-2">
+                                    <span class="text-xs font-medium">启用代理服务</span>
+                                </label>
+                            </div>
+                            <div id="proxySettings" class="hidden space-y-2">
+                                <div>
+                                    <select id="proxyService" class="w-full px-2 py-1 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-green-500 text-xs">
+                                        <option value="https://cors-anywhere.herokuapp.com/">CORS Anywhere</option>
+                                        <option value="https://api.allorigins.win/raw?url=">AllOrigins</option>
+                                        <option value="custom">自定义代理</option>
+                                    </select>
+                                </div>
+                                <div id="customProxyUrl" class="hidden">
+                                    <input type="text" id="customProxy" placeholder="https://your-proxy.com/" 
+                                           class="w-full px-2 py-1 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-green-500 text-xs">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 环境变量 -->
+                    <div class="bg-white rounded-lg shadow-md p-4 mt-6">
+                        <h3 class="text-base font-semibold mb-3">
+                            <i class="fas fa-cog text-gray-600 mr-2"></i>
+                            环境变量
+                        </h3>
+                        <div class="text-xs text-gray-500 mb-3">
+                            在请求中使用 {{变量名}} 引用变量
+                        </div>
+                        <div id="environmentVars" class="space-y-2 max-h-40 overflow-y-auto">
+                            <div class="flex space-x-1">
+                                <input type="text" placeholder="变量名" class="env-key flex-1 px-2 py-1 border border-gray-300 rounded text-xs">
+                                <input type="text" placeholder="变量值" class="env-value flex-1 px-2 py-1 border border-gray-300 rounded text-xs">
+                                <button class="remove-env text-red-500 hover:text-red-600 w-6 h-6 flex items-center justify-center">
+                                    <i class="fas fa-times text-xs"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <button id="addEnvironmentVar" class="mt-2 text-xs text-blue-500 hover:text-blue-600 flex items-center">
+                            <i class="fas fa-plus mr-1 text-xs"></i>添加变量
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 主要请求配置区域 -->
+                <div class="xl:col-span-3">
+                    <div class="bg-white rounded-lg shadow-md">
+                        <!-- 请求配置 -->
+                        <div class="p-6 border-b border-gray-200">
+                            <div class="flex items-center space-x-3 mb-4">
+                                <select id="httpMethod" class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500">
+                                    <option value="GET">GET</option>
+                                    <option value="POST">POST</option>
+                                    <option value="PUT">PUT</option>
+                                    <option value="DELETE">DELETE</option>
+                                    <option value="PATCH">PATCH</option>
+                                    <option value="HEAD">HEAD</option>
+                                    <option value="OPTIONS">OPTIONS</option>
+                                </select>
+                                
+                                <input type="text" id="requestUrl" placeholder="输入请求URL，例如: https://api.example.com/users" 
+                                       class="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500">
+                                
+                                <button id="sendRequest" class="bg-green-500 hover:bg-green-600 text-white px-6 py-2 rounded-md transition duration-300 flex items-center">
+                                    <i class="fas fa-paper-plane mr-2"></i>
+                                    发送
+                                </button>
+                            </div>
+                            
+                            <!-- 请求配置标签页 -->
+                            <div class="flex border-b border-gray-200 mb-4">
+                                <button class="tab-button active px-4 py-2 text-sm font-medium rounded-t-lg" data-tab="headers">请求头</button>
+                                <button class="tab-button px-4 py-2 text-sm font-medium rounded-t-lg" data-tab="params">参数</button>
+                                <button class="tab-button px-4 py-2 text-sm font-medium rounded-t-lg" data-tab="body">请求体</button>
+                                <button class="tab-button px-4 py-2 text-sm font-medium rounded-t-lg" data-tab="auth">认证</button>
+                            </div>
+
+                            <!-- 请求头标签页 -->
+                            <div id="headersTab" class="tab-content">
+                                <div class="mb-3">
+                                    <button id="addHeader" class="text-sm text-blue-500 hover:text-blue-600">
+                                        <i class="fas fa-plus mr-1"></i>添加请求头
+                                    </button>
+                                </div>
+                                <div id="headersContainer" class="space-y-2">
+                                    <div class="header-row flex space-x-2 pb-2">
+                                        <input type="text" placeholder="Header名称" value="Content-Type" class="header-key flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-green-500 text-sm">
+                                        <input type="text" placeholder="Header值" value="application/json" class="header-value flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-green-500 text-sm">
+                                        <button class="remove-header text-red-500 hover:text-red-600">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 参数标签页 -->
+                            <div id="paramsTab" class="tab-content hidden">
+                                <div class="mb-3">
+                                    <button id="addParam" class="text-sm text-blue-500 hover:text-blue-600">
+                                        <i class="fas fa-plus mr-1"></i>添加参数
+                                    </button>
+                                </div>
+                                <div id="paramsContainer" class="space-y-2">
+                                    <!-- 参数将在这里动态添加 -->
+                                </div>
+                            </div>
+
+                            <!-- 请求体标签页 -->
+                            <div id="bodyTab" class="tab-content hidden">
+                                <div class="mb-3">
+                                    <select id="bodyType" class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500 text-sm">
+                                        <option value="json">JSON</option>
+                                        <option value="xml">XML</option>
+                                        <option value="text">纯文本</option>
+                                        <option value="form">表单数据</option>
+                                    </select>
+                                </div>
+                                <div id="jsonBodyContainer">
+                                    <textarea id="requestBody" rows="8" placeholder='{\n  "key": "value",\n  "number": 123,\n  "boolean": true\n}'
+                                              class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500 code-editor"></textarea>
+                                </div>
+                                <div id="formBodyContainer" class="hidden">
+                                    <div class="mb-3">
+                                        <button id="addFormField" class="text-sm text-blue-500 hover:text-blue-600">
+                                            <i class="fas fa-plus mr-1"></i>添加字段
+                                        </button>
+                                    </div>
+                                    <div id="formFieldsContainer" class="space-y-2">
+                                        <!-- 表单字段将在这里动态添加 -->
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 认证标签页 -->
+                            <div id="authTab" class="tab-content hidden">
+                                <div class="space-y-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">认证类型</label>
+                                        <select id="authType" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500">
+                                            <option value="none">无认证</option>
+                                            <option value="bearer">Bearer Token</option>
+                                            <option value="basic">Basic Auth</option>
+                                            <option value="apikey">API Key</option>
+                                        </select>
+                                    </div>
+                                    <div id="authConfig" class="space-y-3">
+                                        <!-- 认证配置将根据类型动态显示 -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 响应区域 -->
+                        <div class="p-6">
+                            <div class="flex items-center justify-between mb-4">
+                                <h3 class="text-lg font-semibold">
+                                    <i class="fas fa-download text-gray-600 mr-2"></i>
+                                    响应结果
+                                </h3>
+                                <div id="responseStatus" class="hidden">
+                                    <span id="statusCode" class="px-3 py-1 rounded text-sm font-medium"></span>
+                                    <span id="responseTime" class="text-sm text-gray-600 ml-3"></span>
+                                </div>
+                            </div>
+
+                            <!-- 响应标签页 -->
+                            <div class="flex border-b border-gray-200 mb-4" id="responseTabsContainer" style="display: none;">
+                                <button class="response-tab-button active px-4 py-2 text-sm font-medium rounded-t-lg" data-tab="response">响应体</button>
+                                <button class="response-tab-button px-4 py-2 text-sm font-medium rounded-t-lg" data-tab="response-headers">响应头</button>
+                                <button class="response-tab-button px-4 py-2 text-sm font-medium rounded-t-lg" data-tab="curl">cURL命令</button>
+                            </div>
+
+                            <!-- 响应内容 -->
+                            <!-- CORS提示 -->
+                            <div id="corsWarning" class="mb-4 bg-amber-50 border border-amber-200 rounded-lg p-4 text-amber-800 text-sm">
+                                <div class="flex items-start">
+                                    <i class="fas fa-exclamation-triangle text-amber-500 mr-2 mt-0.5"></i>
+                                    <div>
+                                        <div class="font-medium mb-1">CORS跨域限制说明</div>
+                                        <div class="space-y-1 text-xs">
+                                            <p>• 浏览器安全策略限制跨域请求，某些API可能无法直接访问</p>
+                                            <p>• 可以启用左侧的"CORS代理"来绕过限制</p>
+                                            <p>• 或者在浏览器中禁用CORS检查（仅用于开发测试）</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="responseContent" class="response-container">
+                                <div class="text-center py-12 text-gray-500">
+                                    <i class="fas fa-paper-plane text-4xl mb-4"></i>
+                                    <p>点击发送按钮开始请求</p>
+                                </div>
+                            </div>
+
+                            <!-- 响应体标签页 -->
+                            <div id="responseTab" class="response-tab-content hidden">
+                                <div class="bg-gray-50 rounded-lg p-4">
+                                    <pre id="responseBody" class="text-sm overflow-x-auto"><code></code></pre>
+                                </div>
+                            </div>
+
+                            <!-- 响应头标签页 -->
+                            <div id="responseHeadersTab" class="response-tab-content hidden">
+                                <div class="bg-gray-50 rounded-lg p-4">
+                                    <pre id="responseHeaders" class="text-sm overflow-x-auto"><code></code></pre>
+                                </div>
+                            </div>
+
+                            <!-- cURL命令标签页 -->
+                            <div id="curlTab" class="response-tab-content hidden">
+                                <div class="bg-gray-50 rounded-lg p-4">
+                                    <pre id="curlCommand" class="text-sm overflow-x-auto"><code class="language-bash"></code></pre>
+                                    <button id="copyCurl" class="mt-3 bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded text-sm transition duration-300">
+                                        <i class="fas fa-copy mr-1"></i>复制命令
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 保存请求模态框 -->
+    <div id="saveRequestModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+        <div class="bg-white rounded-lg p-6 max-w-md mx-4">
+            <h3 class="text-lg font-semibold mb-4">保存请求</h3>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">请求名称</label>
+                    <input type="text" id="saveRequestName" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">描述</label>
+                    <input type="text" id="saveRequestDesc" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+            </div>
+            <div class="flex space-x-3 mt-6">
+                <button id="confirmSaveRequest" class="flex-1 bg-blue-500 hover:bg-blue-600 text-white py-2 rounded-md transition duration-300">保存</button>
+                <button id="cancelSaveRequest" class="flex-1 bg-gray-300 hover:bg-gray-400 text-gray-700 py-2 rounded-md transition duration-300">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentRequestId = null;
+        let requestStartTime = null;
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeEventListeners();
+            setupTabSwitching();
+            loadEnvironmentVariables();
+        });
+
+        function initializeEventListeners() {
+            document.getElementById('sendRequest').addEventListener('click', sendHttpRequest);
+            document.getElementById('addHeader').addEventListener('click', addHeaderRow);
+            document.getElementById('addParam').addEventListener('click', addParamRow);
+            document.getElementById('addFormField').addEventListener('click', addFormFieldRow);
+            document.getElementById('addEnvironmentVar').addEventListener('click', addEnvironmentVar);
+            document.getElementById('bodyType').addEventListener('change', handleBodyTypeChange);
+            document.getElementById('authType').addEventListener('change', handleAuthTypeChange);
+            document.getElementById('saveRequest').addEventListener('click', showSaveRequestModal);
+            document.getElementById('confirmSaveRequest').addEventListener('click', saveCurrentRequest);
+            document.getElementById('cancelSaveRequest').addEventListener('click', hideSaveRequestModal);
+            document.getElementById('copyCurl').addEventListener('click', copyCurlCommand);
+            document.getElementById('enableProxy').addEventListener('change', handleProxyToggle);
+            document.getElementById('proxyService').addEventListener('change', handleProxyServiceChange);
+
+            // 集合项目点击事件
+            setupCollectionEvents();
+
+            // 删除按钮事件委托
+            document.addEventListener('click', function(e) {
+                if (e.target.closest('.remove-header')) {
+                    e.target.closest('.header-row').remove();
+                }
+                if (e.target.closest('.remove-param')) {
+                    e.target.closest('.param-row').remove();
+                }
+                if (e.target.closest('.remove-form-field')) {
+                    e.target.closest('.form-field-row').remove();
+                }
+                if (e.target.closest('.remove-env')) {
+                    e.target.closest('div').remove();
+                }
+                if (e.target.closest('.delete-request')) {
+                    e.stopPropagation();
+                    deleteCollectionItem(e.target.closest('.collection-item'));
+                }
+            });
+        }
+
+        function setupTabSwitching() {
+            // 请求配置标签页
+            document.querySelectorAll('.tab-button').forEach(button => {
+                button.addEventListener('click', function() {
+                    const tabName = this.dataset.tab;
+                    
+                    // 更新按钮状态
+                    document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+                    this.classList.add('active');
+                    
+                    // 显示对应内容
+                    document.querySelectorAll('.tab-content').forEach(content => content.classList.add('hidden'));
+                    document.getElementById(tabName + 'Tab').classList.remove('hidden');
+                });
+            });
+
+            // 响应标签页
+            document.addEventListener('click', function(e) {
+                if (e.target.classList.contains('response-tab-button')) {
+                    const tabName = e.target.dataset.tab;
+                    
+                    // 更新按钮状态
+                    document.querySelectorAll('.response-tab-button').forEach(btn => btn.classList.remove('active'));
+                    e.target.classList.add('active');
+                    
+                    // 显示对应内容
+                    document.querySelectorAll('.response-tab-content').forEach(content => content.classList.add('hidden'));
+                    document.getElementById(tabName.replace('-', '') + 'Tab').classList.remove('hidden');
+                }
+            });
+        }
+
+        function setupCollectionEvents() {
+            document.querySelectorAll('.collection-item').forEach(item => {
+                item.addEventListener('click', function() {
+                    loadRequestFromCollection(this);
+                });
+            });
+        }
+
+        function loadRequestFromCollection(item) {
+            const method = item.dataset.method;
+            const url = item.dataset.url;
+            const body = item.dataset.body;
+            const headers = item.dataset.headers;
+
+            document.getElementById('httpMethod').value = method;
+            document.getElementById('requestUrl').value = url;
+            
+            if (body) {
+                document.getElementById('requestBody').value = body;
+            }
+
+            if (headers) {
+                try {
+                    const headerObj = JSON.parse(headers);
+                    loadHeaders(headerObj);
+                } catch (e) {
+                    console.log('Header parsing error:', e);
+                }
+            }
+        }
+
+        function loadHeaders(headers) {
+            const container = document.getElementById('headersContainer');
+            container.innerHTML = '';
+            
+            Object.entries(headers).forEach(([key, value]) => {
+                addHeaderRow(key, value);
+            });
+        }
+
+        function addHeaderRow(key = '', value = '') {
+            const container = document.getElementById('headersContainer');
+            const row = document.createElement('div');
+            row.className = 'header-row flex space-x-2 pb-2';
+            row.innerHTML = `
+                <input type="text" placeholder="Header名称" value="${key}" class="header-key flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-green-500 text-sm">
+                <input type="text" placeholder="Header值" value="${value}" class="header-value flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-green-500 text-sm">
+                <button class="remove-header text-red-500 hover:text-red-600">
+                    <i class="fas fa-trash"></i>
+                </button>
+            `;
+            container.appendChild(row);
+        }
+
+        function addParamRow(key = '', value = '') {
+            const container = document.getElementById('paramsContainer');
+            const row = document.createElement('div');
+            row.className = 'param-row flex space-x-2 pb-2';
+            row.innerHTML = `
+                <input type="text" placeholder="参数名" value="${key}" class="param-key flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-green-500 text-sm">
+                <input type="text" placeholder="参数值" value="${value}" class="param-value flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-green-500 text-sm">
+                <button class="remove-param text-red-500 hover:text-red-600">
+                    <i class="fas fa-trash"></i>
+                </button>
+            `;
+            container.appendChild(row);
+        }
+
+        function addFormFieldRow(key = '', value = '') {
+            const container = document.getElementById('formFieldsContainer');
+            const row = document.createElement('div');
+            row.className = 'form-field-row flex space-x-2 pb-2';
+            row.innerHTML = `
+                <input type="text" placeholder="字段名" value="${key}" class="field-key flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-green-500 text-sm">
+                <input type="text" placeholder="字段值" value="${value}" class="field-value flex-1 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 force:ring-green-500 text-sm">
+                <button class="remove-form-field text-red-500 hover:text-red-600">
+                    <i class="fas fa-trash"></i>
+                </button>
+            `;
+            container.appendChild(row);
+        }
+
+        function addEnvironmentVar() {
+            const container = document.getElementById('environmentVars');
+            const row = document.createElement('div');
+            row.className = 'flex space-x-1';
+            row.innerHTML = `
+                <input type="text" placeholder="变量名" class="env-key flex-1 px-2 py-1 border border-gray-300 rounded text-xs">
+                <input type="text" placeholder="变量值" class="env-value flex-1 px-2 py-1 border border-gray-300 rounded text-xs">
+                <button class="remove-env text-red-500 hover:text-red-600 w-6 h-6 flex items-center justify-center">
+                    <i class="fas fa-times text-xs"></i>
+                </button>
+            `;
+            container.appendChild(row);
+        }
+
+        function handleBodyTypeChange() {
+            const bodyType = document.getElementById('bodyType').value;
+            const jsonContainer = document.getElementById('jsonBodyContainer');
+            const formContainer = document.getElementById('formBodyContainer');
+
+            if (bodyType === 'form') {
+                jsonContainer.classList.add('hidden');
+                formContainer.classList.remove('hidden');
+            } else {
+                jsonContainer.classList.remove('hidden');
+                formContainer.classList.add('hidden');
+                
+                // 更新placeholder
+                const textarea = document.getElementById('requestBody');
+                switch (bodyType) {
+                    case 'json':
+                        textarea.placeholder = '{\n  "key": "value",\n  "number": 123,\n  "boolean": true\n}';
+                        break;
+                    case 'xml':
+                        textarea.placeholder = '<?xml version="1.0" encoding="UTF-8"?>\n<root>\n  <item>value</item>\n</root>';
+                        break;
+                    case 'text':
+                        textarea.placeholder = '输入纯文本内容...';
+                        break;
+                }
+            }
+        }
+
+        function handleAuthTypeChange() {
+            const authType = document.getElementById('authType').value;
+            const authConfig = document.getElementById('authConfig');
+
+            switch (authType) {
+                case 'bearer':
+                    authConfig.innerHTML = `
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Token</label>
+                            <input type="password" id="bearerToken" placeholder="输入Bearer Token" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500">
+                        </div>
+                    `;
+                    break;
+                case 'basic':
+                    authConfig.innerHTML = `
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">用户名</label>
+                                <input type="text" id="basicUsername" placeholder="用户名" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">密码</label>
+                                <input type="password" id="basicPassword" placeholder="密码" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500">
+                            </div>
+                        </div>
+                    `;
+                    break;
+                case 'apikey':
+                    authConfig.innerHTML = `
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Key名称</label>
+                                <input type="text" id="apikeyName" placeholder="例如: X-API-Key" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Key值</label>
+                                <input type="password" id="apikeyValue" placeholder="API Key值" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">添加到</label>
+                                <select id="apikeyLocation" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500">
+                                    <option value="header">请求头</option>
+                                    <option value="query">查询参数</option>
+                                </select>
+                            </div>
+                        </div>
+                    `;
+                    break;
+                default:
+                    authConfig.innerHTML = '<p class="text-gray-500 text-sm">无需认证配置</p>';
+            }
+        }
+
+        async function sendHttpRequest() {
+            const method = document.getElementById('httpMethod').value;
+            const url = replaceEnvironmentVariables(document.getElementById('requestUrl').value.trim());
+            
+            if (!url) {
+                alert('请输入请求URL');
+                return;
+            }
+
+            // 更新UI状态
+            const sendBtn = document.getElementById('sendRequest');
+            const originalContent = sendBtn.innerHTML;
+            sendBtn.innerHTML = '<i class="fas fa-spinner loading-spinner mr-2"></i>发送中...';
+            sendBtn.disabled = true;
+
+            requestStartTime = Date.now();
+
+            try {
+                // 构建请求配置
+                const config = buildRequestConfig(method, url);
+                
+                // 显示cURL命令
+                updateCurlCommand(config);
+                
+                // 发送请求
+                const response = await fetch(config.url, config.options);
+                
+                // 处理响应
+                await handleResponse(response);
+                
+            } catch (error) {
+                displayError(error);
+            } finally {
+                sendBtn.innerHTML = originalContent;
+                sendBtn.disabled = false;
+            }
+        }
+
+        function handleProxyToggle() {
+            const enableProxy = document.getElementById('enableProxy').checked;
+            const proxySettings = document.getElementById('proxySettings');
+            
+            if (enableProxy) {
+                proxySettings.classList.remove('hidden');
+            } else {
+                proxySettings.classList.add('hidden');
+            }
+        }
+
+        function handleProxyServiceChange() {
+            const proxyService = document.getElementById('proxyService').value;
+            const customProxyUrl = document.getElementById('customProxyUrl');
+            
+            if (proxyService === 'custom') {
+                customProxyUrl.classList.remove('hidden');
+            } else {
+                customProxyUrl.classList.add('hidden');
+            }
+        }
+
+        function getProxyUrl() {
+            const enableProxy = document.getElementById('enableProxy').checked;
+            if (!enableProxy) return '';
+            
+            const proxyService = document.getElementById('proxyService').value;
+            if (proxyService === 'custom') {
+                return document.getElementById('customProxy').value.trim();
+            }
+            return proxyService;
+        }
+
+        function buildRequestConfig(method, url) {
+            // 处理CORS代理
+            const proxyUrl = getProxyUrl();
+            const finalUrl = proxyUrl ? proxyUrl + encodeURIComponent(url) : url;
+            
+            const config = {
+                url: finalUrl,
+                originalUrl: url, // 保存原始URL用于cURL命令
+                options: {
+                    method: method,
+                    headers: {}
+                }
+            };
+
+            // 添加请求头
+            const headerRows = document.querySelectorAll('.header-row');
+            headerRows.forEach(row => {
+                const key = row.querySelector('.header-key').value.trim();
+                const value = replaceEnvironmentVariables(row.querySelector('.header-value').value.trim());
+                if (key && value) {
+                    config.options.headers[key] = value;
+                }
+            });
+
+            // 添加认证
+            addAuthentication(config);
+
+            // 添加请求参数（GET请求）
+            if (method === 'GET') {
+                const params = new URLSearchParams();
+                const paramRows = document.querySelectorAll('.param-row');
+                paramRows.forEach(row => {
+                    const key = row.querySelector('.param-key').value.trim();
+                    const value = replaceEnvironmentVariables(row.querySelector('.param-value').value.trim());
+                    if (key && value) {
+                        params.append(key, value);
+                    }
+                });
+                
+                if (params.toString()) {
+                    config.url += (url.includes('?') ? '&' : '?') + params.toString();
+                }
+            }
+
+            // 添加请求体
+            if (['POST', 'PUT', 'PATCH'].includes(method)) {
+                addRequestBody(config);
+            }
+
+            return config;
+        }
+
+        function addAuthentication(config) {
+            const authType = document.getElementById('authType').value;
+
+            switch (authType) {
+                case 'bearer':
+                    const token = document.getElementById('bearerToken')?.value.trim();
+                    if (token) {
+                        config.options.headers['Authorization'] = `Bearer ${token}`;
+                    }
+                    break;
+                case 'basic':
+                    const username = document.getElementById('basicUsername')?.value.trim();
+                    const password = document.getElementById('basicPassword')?.value.trim();
+                    if (username && password) {
+                        const credentials = btoa(`${username}:${password}`);
+                        config.options.headers['Authorization'] = `Basic ${credentials}`;
+                    }
+                    break;
+                case 'apikey':
+                    const keyName = document.getElementById('apikeyName')?.value.trim();
+                    const keyValue = document.getElementById('apikeyValue')?.value.trim();
+                    const keyLocation = document.getElementById('apikeyLocation')?.value;
+                    if (keyName && keyValue) {
+                        if (keyLocation === 'header') {
+                            config.options.headers[keyName] = keyValue;
+                        } else {
+                            const separator = config.url.includes('?') ? '&' : '?';
+                            config.url += `${separator}${keyName}=${encodeURIComponent(keyValue)}`;
+                        }
+                    }
+                    break;
+            }
+        }
+
+        function addRequestBody(config) {
+            const bodyType = document.getElementById('bodyType').value;
+
+            if (bodyType === 'form') {
+                const formData = new FormData();
+                const fieldRows = document.querySelectorAll('.form-field-row');
+                fieldRows.forEach(row => {
+                    const key = row.querySelector('.field-key').value.trim();
+                    const value = replaceEnvironmentVariables(row.querySelector('.field-value').value.trim());
+                    if (key && value) {
+                        formData.append(key, value);
+                    }
+                });
+                config.options.body = formData;
+            } else {
+                const bodyContent = document.getElementById('requestBody').value.trim();
+                if (bodyContent) {
+                    config.options.body = replaceEnvironmentVariables(bodyContent);
+                    
+                    // 如果没有Content-Type且不是FormData，添加默认Content-Type
+                    if (!config.options.headers['Content-Type'] && !config.options.headers['content-type']) {
+                        switch (bodyType) {
+                            case 'json':
+                                config.options.headers['Content-Type'] = 'application/json';
+                                break;
+                            case 'xml':
+                                config.options.headers['Content-Type'] = 'application/xml';
+                                break;
+                            case 'text':
+                                config.options.headers['Content-Type'] = 'text/plain';
+                                break;
+                        }
+                    }
+                }
+            }
+        }
+
+        function replaceEnvironmentVariables(text) {
+            const envRows = document.querySelectorAll('#environmentVars > div');
+            let result = text;
+            
+            envRows.forEach(row => {
+                const key = row.querySelector('.env-key').value.trim();
+                const value = row.querySelector('.env-value').value.trim();
+                if (key && value) {
+                    const regex = new RegExp(`{{${key}}}`, 'g');
+                    result = result.replace(regex, value);
+                }
+            });
+            
+            return result;
+        }
+
+        async function handleResponse(response) {
+            const responseTime = Date.now() - requestStartTime;
+            
+            // 显示响应状态
+            updateResponseStatus(response.status, responseTime);
+            
+            // 显示响应头
+            updateResponseHeaders(response.headers);
+            
+            // 处理响应体
+            const responseText = await response.text();
+            updateResponseBody(responseText, response.headers.get('content-type'));
+            
+            // 显示响应标签页
+            showResponseTabs();
+        }
+
+        function updateResponseStatus(status, responseTime) {
+            const statusElement = document.getElementById('statusCode');
+            const timeElement = document.getElementById('responseTime');
+            
+            statusElement.textContent = status;
+            statusElement.className = 'px-3 py-1 rounded text-sm font-medium';
+            
+            if (status >= 200 && status < 300) {
+                statusElement.classList.add('bg-green-100', 'text-green-800');
+            } else if (status >= 400) {
+                statusElement.classList.add('bg-red-100', 'text-red-800');
+            } else {
+                statusElement.classList.add('bg-yellow-100', 'text-yellow-800');
+            }
+            
+            timeElement.textContent = `${responseTime}ms`;
+            document.getElementById('responseStatus').classList.remove('hidden');
+        }
+
+        function updateResponseHeaders(headers) {
+            let headersText = '';
+            for (const [key, value] of headers.entries()) {
+                headersText += `${key}: ${value}\n`;
+            }
+            
+            const headersElement = document.getElementById('responseHeaders');
+            headersElement.textContent = headersText;
+            hljs.highlightElement(headersElement);
+        }
+
+        function updateResponseBody(body, contentType) {
+            const bodyElement = document.getElementById('responseBody');
+            const codeElement = bodyElement.querySelector('code');
+            
+            try {
+                if (contentType && contentType.includes('application/json')) {
+                    const formatted = JSON.stringify(JSON.parse(body), null, 2);
+                    codeElement.textContent = formatted;
+                    codeElement.className = 'language-json';
+                } else if (contentType && (contentType.includes('application/xml') || contentType.includes('text/xml'))) {
+                    codeElement.textContent = body;
+                    codeElement.className = 'language-xml';
+                } else {
+                    codeElement.textContent = body;
+                    codeElement.className = 'language-text';
+                }
+            } catch (e) {
+                codeElement.textContent = body;
+                codeElement.className = 'language-text';
+            }
+            
+            hljs.highlightElement(codeElement);
+        }
+
+        function showResponseTabs() {
+            document.getElementById('responseTabsContainer').style.display = 'flex';
+            document.getElementById('responseContent').innerHTML = '';
+            
+            // 默认显示响应体
+            document.querySelector('.response-tab-button[data-tab="response"]').click();
+        }
+
+        function displayError(error) {
+            const responseContent = document.getElementById('responseContent');
+            responseContent.innerHTML = `
+                <div class="bg-red-50 border border-red-200 rounded-lg p-4">
+                    <div class="flex items-center mb-2">
+                        <i class="fas fa-exclamation-circle text-red-500 mr-2"></i>
+                        <h4 class="font-medium text-red-800">请求失败</h4>
+                    </div>
+                    <p class="text-red-700 text-sm">${error.message}</p>
+                    <p class="text-red-600 text-xs mt-2">请检查URL是否正确，或者是否存在CORS限制。</p>
+                </div>
+            `;
+            
+            // 隐藏响应标签页
+            document.getElementById('responseTabsContainer').style.display = 'none';
+            document.getElementById('responseStatus').classList.add('hidden');
+        }
+
+        function updateCurlCommand(config) {
+            let curlCommand = `curl -X ${config.options.method}`;
+            
+            // 添加请求头
+            Object.entries(config.options.headers).forEach(([key, value]) => {
+                curlCommand += ` \\\n  -H "${key}: ${value}"`;
+            });
+            
+            // 添加请求体
+            if (config.options.body && typeof config.options.body === 'string') {
+                curlCommand += ` \\\n  -d '${config.options.body}'`;
+            }
+            
+            // 使用原始URL而不是代理URL
+            const urlForCurl = config.originalUrl || config.url;
+            curlCommand += ` \\\n  "${urlForCurl}"`;
+            
+            const curlElement = document.getElementById('curlCommand').querySelector('code');
+            curlElement.textContent = curlCommand;
+            hljs.highlightElement(curlElement);
+        }
+
+        function copyCurlCommand() {
+            const curlText = document.getElementById('curlCommand').querySelector('code').textContent;
+            navigator.clipboard.writeText(curlText).then(() => {
+                const btn = document.getElementById('copyCurl');
+                const originalText = btn.innerHTML;
+                btn.innerHTML = '<i class="fas fa-check mr-1"></i>已复制';
+                setTimeout(() => {
+                    btn.innerHTML = originalText;
+                }, 2000);
+            });
+        }
+
+        function showSaveRequestModal() {
+            document.getElementById('saveRequestModal').classList.remove('hidden');
+        }
+
+        function hideSaveRequestModal() {
+            document.getElementById('saveRequestModal').classList.add('hidden');
+        }
+
+        function saveCurrentRequest() {
+            const name = document.getElementById('saveRequestName').value.trim();
+            const desc = document.getElementById('saveRequestDesc').value.trim();
+            
+            if (!name) {
+                alert('请输入请求名称');
+                return;
+            }
+            
+            const requestData = {
+                method: document.getElementById('httpMethod').value,
+                url: document.getElementById('requestUrl').value,
+                body: document.getElementById('requestBody').value,
+                name: name,
+                desc: desc
+            };
+            
+            // 收集headers
+            const headers = {};
+            const headerRows = document.querySelectorAll('.header-row');
+            headerRows.forEach(row => {
+                const key = row.querySelector('.header-key').value.trim();
+                const value = row.querySelector('.header-value').value.trim();
+                if (key && value) {
+                    headers[key] = value;
+                }
+            });
+            requestData.headers = JSON.stringify(headers);
+            
+            addToCollection(requestData);
+            hideSaveRequestModal();
+            
+            // 清空表单
+            document.getElementById('saveRequestName').value = '';
+            document.getElementById('saveRequestDesc').value = '';
+        }
+
+        function addToCollection(requestData) {
+            const container = document.getElementById('requestCollection');
+            const item = document.createElement('div');
+            item.className = 'collection-item p-3 rounded border border-gray-200';
+            item.dataset.method = requestData.method;
+            item.dataset.url = requestData.url;
+            if (requestData.body) item.dataset.body = requestData.body;
+            if (requestData.headers) item.dataset.headers = requestData.headers;
+            
+            const methodClass = `method-${requestData.method.toLowerCase()}`;
+            item.innerHTML = `
+                <div class="flex items-center justify-between">
+                    <div>
+                        <div class="flex items-center space-x-2">
+                            <span class="${methodClass} text-white text-xs px-2 py-1 rounded">${requestData.method}</span>
+                            <span class="font-medium text-sm">${requestData.name}</span>
+                        </div>
+                        <div class="text-xs text-gray-500 mt-1">${requestData.desc}</div>
+                    </div>
+                    <button class="delete-request text-red-400 hover:text-red-600">
+                        <i class="fas fa-trash text-sm"></i>
+                    </button>
+                </div>
+            `;
+            
+            container.appendChild(item);
+            
+            // 添加点击事件
+            item.addEventListener('click', function() {
+                loadRequestFromCollection(this);
+            });
+        }
+
+        function deleteCollectionItem(item) {
+            if (confirm('确定要删除这个请求吗？')) {
+                item.remove();
+            }
+        }
+
+        function loadEnvironmentVariables() {
+            // 添加一些默认的环境变量示例
+            addEnvironmentVar();
+            const firstEnvRow = document.querySelector('#environmentVars > div');
+            if (firstEnvRow) {
+                firstEnvRow.querySelector('.env-key').value = 'BASE_URL';
+                firstEnvRow.querySelector('.env-value').value = 'https://api.example.com';
+            }
+        }
+    </script>
+</body>
+</html>
